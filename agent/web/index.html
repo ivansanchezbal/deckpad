@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <title>DeckPad</title>
+</head>
+<body>
+  <aside id="side">
+    <div id="widgets"></div>
+    <div id="side-foot">
+      <div id="hosts"></div>
+      <div class="foot-btns">
+        <button id="btn-full" title="Pantalla completa">⛶</button>
+        <button id="btn-settings" title="Ajustes">⚙</button>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <nav id="tabs"></nav>
+    <section id="grid"></section>
+  </main>
+
+  <div id="toast"></div>
+
+  <div id="modal" hidden>
+    <div class="modal-box">
+      <p id="modal-text"></p>
+      <div class="modal-btns">
+        <button id="modal-no">Cancelar</button>
+        <button id="modal-yes" class="primary">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="login" hidden>
+    <div class="modal-box">
+      <h2>DeckPad</h2>
+      <p>Escribe el PIN que aparece en la pantalla del PC.</p>
+      <input id="login-token" type="tel" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="64">
+      <p id="login-err" class="err"></p>
+      <div class="modal-btns"><button id="login-ok" class="primary">Entrar</button></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

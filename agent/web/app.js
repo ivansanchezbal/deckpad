@@ -1,0 +1,277 @@
+/* DeckPad — interfaz de la tableta */
+(() => {
+  "use strict";
+
+  // ------------------------------------------------------------ token
+  const url = new URL(location.href);
+  if (url.searchParams.get("token")) {
+    localStorage.setItem("deckpad_token", url.searchParams.get("token"));
+    url.searchParams.delete("token");
+    history.replaceState(null, "", url.pathname + url.search);
+  }
+  let TOKEN = localStorage.getItem("deckpad_token") || "";
+
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, html) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, {
+      ...opts,
+      headers: { "X-DeckPad-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {}) },
+    });
+    if (r.status === 401) { showLogin(); throw new Error("Token incorrecto"); }
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || `HTTP ${r.status}`);
+    return body;
+  }
+
+  // ------------------------------------------------------------ estado
+  let DECK = null;
+  let HOSTS = {};
+  let page = Number(localStorage.getItem("deckpad_page") || 0);
+
+  // ------------------------------------------------------------ toast / modal
+  let toastTimer;
+  function toast(msg, bad = false) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.className = "show" + (bad ? " bad" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.className = ""), bad ? 4000 : 1800);
+  }
+  function confirmBox(text) {
+    return new Promise((res) => {
+      $("#modal-text").textContent = text;
+      $("#modal").hidden = false;
+      const done = (v) => { $("#modal").hidden = true; res(v); };
+      $("#modal-yes").onclick = () => done(true);
+      $("#modal-no").onclick = () => done(false);
+    });
+  }
+  function showLogin() {
+    $("#login").hidden = false;
+    $("#login-token").focus();
+  }
+  async function doLogin() {
+    const v = $("#login-token").value.trim();
+    $("#login-err").textContent = "";
+    if (/^\d{4,6}$/.test(v)) {            // PIN corto -> pedimos el token al agente
+      try {
+        const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: v }) });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) { $("#login-err").textContent = b.detail || "PIN incorrecto"; return; }
+        TOKEN = b.token;
+      } catch (e) { $("#login-err").textContent = "No se puede conectar con el agente"; return; }
+    } else {
+      TOKEN = v;                           // token largo pegado a mano
+    }
+    localStorage.setItem("deckpad_token", TOKEN);
+    $("#login").hidden = true;
+    $("#login-token").value = "";
+    boot();
+  }
+  $("#login-ok").onclick = doLogin;
+  $("#login-token").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+
+  // ------------------------------------------------------------ deck
+  function renderTabs() {
+    const tabs = $("#tabs");
+    tabs.innerHTML = "";
+    const pages = DECK.deck.pages || [];
+    if (page >= pages.length) page = 0;
+    if (pages.length < 2) { tabs.hidden = true; return; }
+    tabs.hidden = false;
+    pages.forEach((p, i) => {
+      const b = el("button", i === page ? "active" : "", esc(p.name));
+      b.onclick = () => { page = i; localStorage.setItem("deckpad_page", i); renderTabs(); renderGrid(); };
+      tabs.append(b);
+    });
+  }
+
+  function hostOf(b) {
+    return !b.host || b.host === "local" ? DECK.name : b.host;
+  }
+
+  function renderGrid() {
+    const grid = $("#grid");
+    const cols = DECK.deck.columns || 5;
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    grid.innerHTML = "";
+    const buttons = (DECK.deck.pages[page] || {}).buttons || [];
+    for (const b of buttons) {
+      const k = el("button", "key");
+      if (b.color) k.style.setProperty("--c", b.color);
+      const icon = b.icon && /^(https?:|\/|data:)/.test(b.icon)
+        ? `<img src="${esc(b.icon)}" alt="">` : esc(b.icon || "▪");
+      k.innerHTML = `<span class="ico">${icon}</span><span class="lbl">${esc(b.label || b.id)}</span>`;
+      k.dataset.host = hostOf(b);
+      k.onclick = () => press(b, k);
+      grid.append(k);
+    }
+    applyHostState();
+  }
+
+  async function press(b, k) {
+    if (navigator.vibrate) navigator.vibrate(15);
+    if (b.confirm && !(await confirmBox(`¿Ejecutar «${b.label || b.id}»?`))) return;
+    k.classList.remove("ok", "fail");
+    try {
+      const r = await api(`/api/press/${encodeURIComponent(b.id)}`, { method: "POST" });
+      void k.offsetWidth;
+      k.classList.add(r.ok === false ? "fail" : "ok");
+      if (r.output) toast(r.output.slice(0, 200), r.ok === false);
+    } catch (e) {
+      void k.offsetWidth;
+      k.classList.add("fail");
+      toast(e.message, true);
+    }
+  }
+
+  // ------------------------------------------------------------ hosts
+  async function refreshHosts() {
+    try { HOSTS = await api("/api/hosts"); } catch { return; }
+    const box = $("#hosts");
+    box.innerHTML = "";
+    for (const [name, st] of Object.entries(HOSTS)) {
+      const h = el("span", "host" + (st.online ? " on" : ""), esc(name));
+      h.title = st.online ? `${st.ms} ms` : "sin conexión";
+      box.append(h);
+    }
+    applyHostState();
+  }
+  function applyHostState() {
+    document.querySelectorAll(".key").forEach((k) => {
+      const st = HOSTS[k.dataset.host];
+      k.classList.toggle("offline", !!st && !st.online);
+    });
+  }
+
+  // ------------------------------------------------------------ widgets
+  const fmtTok = (n) => n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M"
+    : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
+  const level = (p) => (p >= 90 ? "bad" : p >= 70 ? "warn" : "");
+  function untilText(iso) {
+    if (!iso) return "";
+    const ms = new Date(iso) - Date.now();
+    if (ms <= 0) return "reiniciando…";
+    const m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+    if (d) return `se reinicia en ${d}d ${h}h`;
+    return `se reinicia en ${h ? h + "h " : ""}${m % 60}m`;
+  }
+  function meter(label, pct, sub) {
+    const p = Math.max(0, Math.min(100, pct == null ? 0 : pct));
+    return `<div class="meter"><div class="meter-top"><span>${esc(label)}</span><b>${Math.round(p)}%</b></div>
+      <div class="bar ${level(p)}"><i style="width:${p}%"></i></div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>`;
+  }
+  const dataUrl = (src, host) => `/api/data/${src}` + (host ? `?host=${encodeURIComponent(host)}` : "");
+
+  const WIDGETS = {
+    clock: {
+      every: 1000,
+      async render(w, box) {
+        const d = new Date();
+        box.innerHTML = `<div class="clock-time">${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</div>
+          <div class="clock-date">${(([c, ...r]) => c.toUpperCase() + r.join(""))(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</div>`;
+      },
+    },
+    claude_plan: {
+      every: 60000,
+      async render(w, box) {
+        const d = await api(dataUrl("claude_plan", w.host));
+        if (!d.ok) { box.innerHTML = `<h3>Plan Claude</h3><div class="err">${esc(d.error)}</div>`; return; }
+        let html = `<h3>Plan Claude <span class="tag">${esc(d.plan || "")}${d.stale ? " · sin actualizar" : ""}</span></h3>`;
+        if (d.five_hour) html += meter("Sesión (5 h)", d.five_hour.pct, untilText(d.five_hour.resets_at));
+        if (d.seven_day) html += meter("Semanal", d.seven_day.pct, untilText(d.seven_day.resets_at));
+        if (d.seven_day_opus) html += meter("Semanal Opus", d.seven_day_opus.pct);
+        if (d.seven_day_sonnet) html += meter("Semanal Sonnet", d.seven_day_sonnet.pct);
+        box.innerHTML = html;
+      },
+    },
+    claude_code: {
+      every: 60000,
+      async render(w, box) {
+        const d = await api(dataUrl("claude_code", w.host));
+        const top = Object.keys(d.models || {})[0] || "—";
+        box.innerHTML = `<h3>Claude Code hoy</h3>
+          <div class="big-num">${fmtTok(d.total || 0)}</div><div class="sub">tokens · ${d.messages || 0} respuestas</div>
+          <div class="kv"><span>Entrada</span><span>${fmtTok(d.input || 0)}</span>
+          <span>Salida</span><span>${fmtTok(d.output || 0)}</span>
+          <span>Caché (lect.)</span><span>${fmtTok(d.cache_read || 0)}</span>
+          <span>Modelo</span><span>${esc(top.replace(/^claude-/, ""))}</span></div>`;
+      },
+    },
+    system: {
+      every: 5000,
+      async render(w, box) {
+        const d = await api(dataUrl("system", w.host));
+        const net = (k) => (k >= 1000 ? (k / 1000).toFixed(1) + " Mb/s" : k + " kb/s");
+        box.innerHTML = `<h3>${esc(w.title || w.host || "Sistema")}${d.temp ? ` <span class="tag">${d.temp} °C</span>` : ""}</h3>
+          ${meter("CPU", d.cpu)}${meter("RAM", d.ram, `${d.ram_used_gb} / ${d.ram_total_gb} GB`)}
+          <div class="kv"><span>↓ Red</span><span>${net(d.net_rx_kbps)}</span><span>↑ Red</span><span>${net(d.net_tx_kbps)}</span></div>`;
+      },
+    },
+  };
+
+  const timers = [];
+  function renderWidgets() {
+    timers.forEach(clearInterval);
+    timers.length = 0;
+    const box = $("#widgets");
+    box.innerHTML = "";
+    for (const w of DECK.deck.widgets || []) {
+      const def = WIDGETS[w.type];
+      if (!def) continue;
+      const card = el("div", "widget");
+      box.append(card);
+      const tick = async () => {
+        if (w.host && HOSTS[w.host] && !HOSTS[w.host].online) {
+          card.innerHTML = `<h3>${esc(w.title || w.type)}</h3><div class="err">${esc(w.host)} sin conexión</div>`;
+          return;
+        }
+        try { await def.render(w, card); }
+        catch (e) { card.innerHTML = `<h3>${esc(w.title || w.type)}</h3><div class="err">${esc(e.message)}</div>`; }
+      };
+      tick();
+      timers.push(setInterval(tick, w.every || def.every));
+    }
+  }
+
+  // ------------------------------------------------------------ ajustes
+  $("#btn-full").onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  };
+  $("#btn-settings").onclick = () => {
+    if (window.DeckPadAndroid) window.DeckPadAndroid.openSettings();
+    else showLogin();
+  };
+  if (window.DeckPadAndroid) $("#btn-full").hidden = true;
+
+  // ------------------------------------------------------------ arranque
+  async function boot() {
+    if (!TOKEN) return showLogin();
+    try {
+      DECK = await api("/api/deck");
+    } catch (e) {
+      toast(e.message, true);
+      return;
+    }
+    document.title = DECK.deck.title || "DeckPad";
+    await refreshHosts();
+    renderTabs();
+    renderGrid();
+    renderWidgets();
+  }
+  setInterval(refreshHosts, 10000);
+  // recarga la config si vuelves a la app (p.ej. tras editar config.json)
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && TOKEN) boot(); });
+  boot();
+})();

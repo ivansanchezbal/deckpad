@@ -1,0 +1,188 @@
+{
+  "name": "pi",
+  "port": 8765,
+  "bind": "0.0.0.0",
+  "auth_token": "",
+  "pin": "",
+  "open_pair_page": false,
+  "allow_remote_exec": true,
+  "auto_update": true,
+  "homeassistant": {
+    "url": "http://localhost:8123",
+    "token": "PEGA_AQUI_UN_LONG_LIVED_TOKEN_DE_HA"
+  },
+  "hosts": {
+    "pc": {
+      "url": "http://192.168.1.50:8765",
+      "token": "TOKEN_DEL_AGENTE_DEL_PC"
+    }
+  },
+  "deck": {
+    "title": "DeckPad",
+    "columns": 5,
+    "widgets": [
+      {
+        "type": "clock"
+      },
+      {
+        "type": "claude_plan",
+        "host": "pc"
+      },
+      {
+        "type": "claude_code",
+        "host": "pc"
+      },
+      {
+        "type": "system",
+        "host": "pc",
+        "title": "PC"
+      },
+      {
+        "type": "system",
+        "host": "pi",
+        "title": "Raspberry"
+      }
+    ],
+    "pages": [
+      {
+        "name": "PC",
+        "buttons": [
+          {
+            "id": "wake_pc",
+            "label": "Encender PC",
+            "icon": "⚡",
+            "color": "#d69e2e",
+            "host": "pi",
+            "action": {
+              "type": "wol",
+              "mac": "AA:BB:CC:DD:EE:FF",
+              "broadcast": "192.168.1.255"
+            }
+          },
+          {
+            "id": "chrome",
+            "label": "Chrome",
+            "icon": "🌐",
+            "color": "#1a73e8",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+            }
+          },
+          {
+            "id": "claude",
+            "label": "Claude",
+            "icon": "✳️",
+            "color": "#d97757",
+            "host": "pc",
+            "action": {
+              "type": "url",
+              "url": "https://claude.ai"
+            }
+          },
+          {
+            "id": "terminal",
+            "label": "Terminal",
+            "icon": "⌨️",
+            "color": "#2d3748",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "wt.exe"
+            }
+          },
+          {
+            "id": "playpause",
+            "label": "Play/Pausa",
+            "icon": "⏯️",
+            "color": "#38a169",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "play_pause"
+            }
+          },
+          {
+            "id": "mute",
+            "label": "Silencio",
+            "icon": "🔇",
+            "color": "#c53030",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "mute"
+            }
+          },
+          {
+            "id": "lock",
+            "label": "Bloquear",
+            "icon": "🔒",
+            "host": "pc",
+            "action": {
+              "type": "hotkey",
+              "keys": "win+l"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Casa",
+        "buttons": [
+          {
+            "id": "luz_salon",
+            "label": "Luz salón",
+            "icon": "💡",
+            "color": "#b7791f",
+            "host": "pi",
+            "action": {
+              "type": "homeassistant",
+              "service": "light.toggle",
+              "data": {
+                "entity_id": "light.salon"
+              }
+            }
+          },
+          {
+            "id": "ambilight",
+            "label": "Ambilight",
+            "icon": "🌈",
+            "color": "#805ad5",
+            "host": "pi",
+            "action": {
+              "type": "homeassistant",
+              "service": "light.toggle",
+              "data": {
+                "entity_id": "light.tv_ambilight"
+              }
+            }
+          },
+          {
+            "id": "garaje",
+            "label": "Garaje",
+            "icon": "🚗",
+            "color": "#2c7a7b",
+            "host": "pi",
+            "action": {
+              "type": "http",
+              "method": "POST",
+              "url": "http://192.168.1.60/pulse"
+            }
+          },
+          {
+            "id": "reboot_pi",
+            "label": "Reiniciar Pi",
+            "icon": "♻️",
+            "color": "#9b2c2c",
+            "host": "pi",
+            "action": {
+              "type": "shell",
+              "command": "sudo reboot"
+            },
+            "confirm": true
+          }
+        ]
+      }
+    ]
+  }
+}

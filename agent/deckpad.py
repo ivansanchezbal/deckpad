@@ -1,0 +1,388 @@
+"""DeckPad agent — un mismo programa para el PC (Windows) y la Raspberry Pi.
+
+    python deckpad.py            (usa config.json junto al script)
+    python deckpad.py otra.json
+
+El agente que sirve la interfaz a la tableta es el "hub". Cada botón indica en
+qué host se ejecuta ("local" por defecto); si es otro host, el hub reenvía la
+acción a su agente con el token de ese host.
+"""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import psutil
+import uvicorn
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+BASE = Path(__file__).resolve().parent
+if sys.stdout is None or sys.stderr is None:  # pythonw (autoarranque sin ventana)
+    _log = open(BASE / "deckpad.log", "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or _log
+    sys.stderr = sys.stderr or _log
+
+import actions  # noqa: E402
+import claude_usage  # noqa: E402
+
+_ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+CONFIG_PATH = Path(_ARGS[0]).resolve() if _ARGS else BASE / "config.json"
+VERSION = "0.2.0"
+DISCOVERY_PORT = 8766
+
+
+# ------------------------------------------------------------------ config
+def load_config() -> dict:
+    if not CONFIG_PATH.exists():
+        shutil.copy(BASE / "config.example.json", CONFIG_PATH)
+    cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    changed = False
+    if not cfg.get("auth_token"):
+        cfg["auth_token"] = secrets.token_urlsafe(18)
+        changed = True
+    if not cfg.get("pin"):
+        cfg["pin"] = f"{secrets.randbelow(10000):04d}"
+        changed = True
+    if changed:
+        CONFIG_PATH.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    return cfg
+
+
+CFG = load_config()
+
+
+def save_config_key(key: str, value) -> None:
+    c = cfg()
+    c[key] = value
+    CONFIG_PATH.write_text(json.dumps(c, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def cfg() -> dict:
+    """Relee la config en cada petición: editas config.json y basta con refrescar."""
+    global CFG
+    try:
+        CFG = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        pass  # si el JSON está a medio editar, seguimos con la última válida
+    return CFG
+
+
+def auth(x_deckpad_token: str = Header(default=""), token: str = Query(default="")):
+    expected = CFG.get("auth_token", "")
+    if not secrets.compare_digest((x_deckpad_token or token).encode(), expected.encode()):
+        raise HTTPException(401, "Token incorrecto")
+
+
+def is_local(host: str | None) -> bool:
+    return host in (None, "", "local", CFG.get("name"))
+
+
+def remote(host: str, method: str, path: str, body=None, timeout=10):
+    h = cfg().get("hosts", {}).get(host)
+    if not h:
+        raise HTTPException(404, f"Host desconocido: {host}")
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(h["url"].rstrip("/") + path, data=data, method=method,
+                                 headers={"X-DeckPad-Token": h.get("token", ""),
+                                          "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read()).get("detail", "")
+        except Exception:  # noqa: BLE001
+            detail = ""
+        raise HTTPException(502, f"{host}: {detail or 'HTTP ' + str(e.code)}") from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(504, f"{host} no responde") from e
+
+
+# ------------------------------------------------------------------ datos locales
+_net = {"t": time.time(), "io": psutil.net_io_counters()}
+
+
+def system_info() -> dict:
+    now, io = time.time(), psutil.net_io_counters()
+    dt = max(now - _net["t"], 0.001)
+    rx = (io.bytes_recv - _net["io"].bytes_recv) / dt
+    tx = (io.bytes_sent - _net["io"].bytes_sent) / dt
+    _net.update(t=now, io=io)
+    vm = psutil.virtual_memory()
+    temp = None
+    try:  # Raspberry / Linux
+        temps = psutil.sensors_temperatures()
+        for k in ("cpu_thermal", "coretemp", "k10temp"):
+            if temps.get(k):
+                temp = round(temps[k][0].current, 1)
+                break
+    except (AttributeError, OSError):
+        pass
+    return {"ok": True, "cpu": psutil.cpu_percent(interval=None), "ram": vm.percent,
+            "ram_used_gb": round(vm.used / 2**30, 1), "ram_total_gb": round(vm.total / 2**30, 1),
+            "net_rx_kbps": round(rx * 8 / 1000), "net_tx_kbps": round(tx * 8 / 1000),
+            "temp": temp, "uptime_h": round((now - psutil.boot_time()) / 3600, 1)}
+
+
+SOURCES = {
+    "system": lambda force: system_info(),
+    "claude_plan": claude_usage.plan_usage,
+    "claude_code": claude_usage.code_today,
+}
+
+# ------------------------------------------------------------------ API
+app = FastAPI(title="DeckPad", version=VERSION)
+
+
+_fails: dict[str, list[float]] = {}
+
+
+@app.post("/api/login")
+def login(body: dict, request: Request):
+    """Cambia el PIN corto por el token. 5 fallos -> bloqueo de 5 minutos para esa IP."""
+    ip = request.client.host
+    now = time.time()
+    recent = [t for t in _fails.get(ip, []) if now - t < 300]
+    if len(recent) >= 5:
+        raise HTTPException(429, "Demasiados intentos. Espera 5 minutos.")
+    pin = str(cfg().get("pin", ""))
+    if pin and secrets.compare_digest(str(body.get("pin", "")).encode(), pin.encode()):
+        _fails.pop(ip, None)
+        if cfg().get("open_pair_page"):
+            save_config_key("open_pair_page", False)  # ya hay una tableta emparejada
+        return {"token": CFG["auth_token"]}
+    recent.append(now)
+    _fails[ip] = recent
+    raise HTTPException(401, f"PIN incorrecto ({5 - len(recent)} intentos restantes)")
+
+
+_ping_cache: dict[str, tuple[float, bool]] = {}
+
+
+@app.get("/api/ping")
+def ping(watch: str | None = None):
+    """Sin token: la app de la tableta lo usa para saber si el PC está encendido."""
+    online = True
+    if watch and not is_local(watch) and watch in cfg().get("hosts", {}):
+        t, val = _ping_cache.get(watch, (0, False))
+        if time.time() - t > 3:
+            try:
+                remote(watch, "GET", "/api/health", timeout=2)
+                val = True
+            except HTTPException:
+                val = False
+            _ping_cache[watch] = (time.time(), val)
+        online = val
+    return {"ok": True, "name": CFG.get("name"), "online": online}
+
+
+@app.get("/api/health", dependencies=[Depends(auth)])
+def health():
+    return {"ok": True, "name": CFG.get("name"), "os": platform.system(), "version": VERSION}
+
+
+@app.get("/api/deck", dependencies=[Depends(auth)])
+def deck():
+    c = cfg()
+    return {"name": c.get("name"), "deck": c.get("deck", {}),
+            "hosts": [c.get("name")] + list(c.get("hosts", {}).keys())}
+
+
+@app.get("/api/hosts", dependencies=[Depends(auth)])
+def hosts():
+    c = cfg()
+
+    def check(name):
+        t0 = time.time()
+        try:
+            remote(name, "GET", "/api/health", timeout=2)
+            return name, {"online": True, "ms": round((time.time() - t0) * 1000)}
+        except HTTPException:
+            return name, {"online": False}
+
+    out = {c.get("name"): {"online": True, "ms": 0, "local": True}}
+    names = list(c.get("hosts", {}).keys())
+    if names:
+        with ThreadPoolExecutor(max_workers=len(names)) as ex:
+            out.update(dict(ex.map(check, names)))
+    return out
+
+
+def _find_button(button_id: str) -> dict:
+    for page in cfg().get("deck", {}).get("pages", []):
+        for b in page.get("buttons", []):
+            if b.get("id") == button_id:
+                return b
+    raise HTTPException(404, f"Botón no encontrado: {button_id}")
+
+
+@app.post("/api/press/{button_id}", dependencies=[Depends(auth)])
+def press(button_id: str):
+    b = _find_button(button_id)
+    host = b.get("host")
+    if is_local(host):
+        return exec_local(b["action"])
+    return remote(host, "POST", "/api/exec", b["action"])
+
+
+def exec_local(action: dict) -> dict:
+    try:
+        return actions.run_action(action, CFG)
+    except actions.ActionError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"{type(e).__name__}: {e}") from e
+
+
+@app.post("/api/exec", dependencies=[Depends(auth)])
+def exec_remote(action: dict):
+    """La llama el hub. Solo se permite si este agente lo tiene habilitado."""
+    if not cfg().get("allow_remote_exec", True):
+        raise HTTPException(403, "allow_remote_exec está desactivado en este host")
+    return exec_local(action)
+
+
+@app.get("/api/data/{source}", dependencies=[Depends(auth)])
+def data(source: str, host: str | None = None, force: bool = False):
+    if source not in SOURCES:
+        raise HTTPException(404, "Fuente desconocida")
+    if is_local(host):
+        return SOURCES[source](force)
+    return remote(host, "GET", f"/api/data/{source}" + ("?force=true" if force else ""))
+
+
+# ------------------------------------------------------------------ emparejar tableta (QR)
+def lan_ip() -> str:
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))  # no envía nada; solo elige la interfaz de salida
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+def pair_url() -> str:
+    return f"http://{lan_ip()}:{CFG.get('port', 8765)}/?token={CFG['auth_token']}"
+
+
+@app.get("/pair", response_class=HTMLResponse)
+def pair(request: Request):
+    """Página con el QR para la tableta. Solo se sirve al propio equipo (contiene el token)."""
+    if request.client.host not in ("127.0.0.1", "::1"):
+        raise HTTPException(403, "Abre /pair en el propio equipo del agente")
+    import io
+    import qrcode
+    import qrcode.image.svg
+    url = pair_url()
+    buf = io.BytesIO()
+    qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=14, border=2).save(buf)
+    svg = buf.getvalue().decode()
+    short = f"{lan_ip()}:{CFG.get('port', 8765)}"
+    pin = CFG.get("pin", "")
+    return f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>DeckPad · emparejar</title>
+<style>body{{background:#0e1116;color:#e6edf3;font-family:system-ui,sans-serif;display:flex;align-items:center;
+justify-content:center;min-height:100vh;margin:0;text-align:center}}.qr{{background:#fff;padding:18px;border-radius:18px;
+display:block;width:fit-content;margin:0 auto 18px}}.qr svg{{width:260px;height:260px;display:block}}code{{color:#8b949e;font-size:13px;word-break:break-all}}
+ol{{text-align:left;display:inline-block;color:#c9d1d9;line-height:1.7}}</style></head><body><div>
+<h1 style="font-weight:400;margin-bottom:6px">En la tableta, abre Chrome y escribe:</h1>
+<div style="font-size:64px;font-weight:600;letter-spacing:.02em;margin:10px 0 24px">{short}</div>
+<div style="color:#8b949e;font-size:20px">PIN</div>
+<div style="font-size:96px;font-weight:700;letter-spacing:.25em;color:#d97757;margin-bottom:24px">{pin}</div>
+<ol><li>Cuando entres: menú ⋮ de Chrome → <b>Añadir a pantalla de inicio</b>.</li>
+<li>Solo hace falta una vez; la tableta lo recuerda.</li></ol>
+<details style="margin-top:20px;color:#8b949e"><summary>¿Tu tableta lee QR? Escanea este código</summary>
+<div class="qr" style="margin-top:14px">{svg}</div><p><code>{url}</code></p></details><p style="color:#8b949e">La tableta y este equipo tienen que estar en la misma red.</p></div></body></html>"""
+
+
+app.mount("/", StaticFiles(directory=BASE / "web", html=True), name="web")
+
+
+def print_qr() -> None:
+    try:
+        import qrcode
+        q = qrcode.QRCode(border=2)
+        q.add_data(pair_url())
+        q.print_ascii(invert=True)
+    except Exception:  # noqa: BLE001 - consolas sin Unicode
+        pass
+
+
+def self_update() -> None:
+    """Si la carpeta es un clon de git: git pull al arrancar y, si hay cambios, reinicia."""
+    root = BASE.parent
+    if not CFG.get("auto_update", True) or not (root / ".git").exists() or not shutil.which("git"):
+        return
+    kw = {"cwd": root, "capture_output": True, "text": True}
+    if platform.system() == "Windows":
+        kw["creationflags"] = 0x08000000  # CREATE_NO_WINDOW: sin ventanas de consola
+    try:
+        head = lambda: subprocess.run(["git", "rev-parse", "HEAD"], timeout=10, **kw).stdout.strip()
+        before = head()
+        r = subprocess.run(["git", "pull", "--ff-only", "-q"], timeout=60, **kw)
+        after = head()
+        if r.returncode != 0:
+            print(f"  Actualización omitida: {(r.stderr or r.stdout).strip()[:200]}")
+        elif before and after and before != after:
+            print(f"  Actualizado {before[:7]} -> {after[:7]}. Reiniciando…")
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r",
+                            str(BASE / "requirements.txt")], timeout=600, **kw)
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+    except Exception as e:  # noqa: BLE001 - sin red, sin git… arrancamos igual
+        print(f"  Actualización omitida: {e}")
+
+
+def discovery_responder() -> None:
+    """Responde a la tableta cuando busca agentes DeckPad en la red (broadcast UDP)."""
+    import socket
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind(("", DISCOVERY_PORT))
+    except OSError as e:
+        print(f"  Descubrimiento desactivado (puerto UDP {DISCOVERY_PORT}): {e}")
+        return
+    while True:
+        try:
+            data, addr = sock.recvfrom(256)
+            if data.strip() == b"DECKPAD_DISCOVER":
+                c = cfg()
+                reply = {"deckpad": VERSION, "name": c.get("name"), "port": int(c.get("port", 8765)),
+                         "hub": bool(c.get("hosts"))}
+                sock.sendto(json.dumps(reply).encode(), addr)
+        except OSError:
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    if "--qr" not in sys.argv:
+        self_update()
+    port = int(CFG.get("port", 8765))
+    if "--qr" in sys.argv:  # p.ej. en la Pi por SSH:  python deckpad.py --qr
+        print(pair_url())
+        print_qr()
+        sys.exit(0)
+    print(f"\n  DeckPad '{CFG.get('name')}' escuchando en el puerto {port}")
+    print(f"  En la tableta abre:  http://{lan_ip()}:{port}")
+    print(f"  PIN:                 {CFG.get('pin')}")
+    print(f"  (página con PIN y QR: http://localhost:{port}/pair)\n")
+    import threading
+    threading.Thread(target=discovery_responder, daemon=True).start()
+    if CFG.get("open_pair_page", True) and platform.system() == "Windows":
+        import webbrowser
+        threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}/pair")).start()
+    uvicorn.run(app, host=CFG.get("bind", "0.0.0.0"), port=port, log_level="warning")

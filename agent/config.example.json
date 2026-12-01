@@ -1,0 +1,222 @@
+{
+  "name": "pc",
+  "port": 8765,
+  "bind": "0.0.0.0",
+  "auth_token": "",
+  "pin": "",
+  "open_pair_page": true,
+  "allow_remote_exec": true,
+  "auto_update": true,
+  "homeassistant": {
+    "url": "",
+    "token": ""
+  },
+  "hosts": {},
+  "deck": {
+    "title": "DeckPad",
+    "columns": 5,
+    "widgets": [
+      {
+        "type": "clock"
+      },
+      {
+        "type": "claude_plan",
+        "host": "pc"
+      },
+      {
+        "type": "claude_code",
+        "host": "pc"
+      },
+      {
+        "type": "system",
+        "host": "pc",
+        "title": "PC"
+      }
+    ],
+    "pages": [
+      {
+        "name": "Apps",
+        "buttons": [
+          {
+            "id": "chrome",
+            "label": "Chrome",
+            "icon": "🌐",
+            "color": "#1a73e8",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+            }
+          },
+          {
+            "id": "claude",
+            "label": "Claude",
+            "icon": "✳️",
+            "color": "#d97757",
+            "host": "pc",
+            "action": {
+              "type": "url",
+              "url": "https://claude.ai"
+            }
+          },
+          {
+            "id": "terminal",
+            "label": "Terminal",
+            "icon": "⌨️",
+            "color": "#2d3748",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "wt.exe"
+            }
+          },
+          {
+            "id": "vscode",
+            "label": "VS Code",
+            "icon": "🧩",
+            "color": "#007acc",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe"
+            }
+          },
+          {
+            "id": "explorer",
+            "label": "Explorador",
+            "icon": "📁",
+            "color": "#b7791f",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "explorer.exe",
+              "args": []
+            }
+          },
+          {
+            "id": "cvaas",
+            "label": "CVaaS",
+            "icon": "🛰️",
+            "color": "#2f855a",
+            "host": "pc",
+            "action": {
+              "type": "url",
+              "url": "https://www.arista.io"
+            }
+          },
+          {
+            "id": "steam",
+            "label": "Steam",
+            "icon": "🎮",
+            "color": "#171a21",
+            "host": "pc",
+            "action": {
+              "type": "url",
+              "url": "steam://open/main"
+            }
+          },
+          {
+            "id": "taskmgr",
+            "label": "Tareas",
+            "icon": "📊",
+            "color": "#4a5568",
+            "host": "pc",
+            "action": {
+              "type": "hotkey",
+              "keys": "ctrl+shift+esc"
+            }
+          }
+        ]
+      },
+      {
+        "name": "Multimedia",
+        "buttons": [
+          {
+            "id": "prev",
+            "label": "Anterior",
+            "icon": "⏮️",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "prev"
+            }
+          },
+          {
+            "id": "playpause",
+            "label": "Play/Pausa",
+            "icon": "⏯️",
+            "color": "#38a169",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "play_pause"
+            }
+          },
+          {
+            "id": "next",
+            "label": "Siguiente",
+            "icon": "⏭️",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "next"
+            }
+          },
+          {
+            "id": "voldown",
+            "label": "Vol −",
+            "icon": "🔉",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "vol_down"
+            }
+          },
+          {
+            "id": "volup",
+            "label": "Vol +",
+            "icon": "🔊",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "vol_up"
+            }
+          },
+          {
+            "id": "mute",
+            "label": "Silencio",
+            "icon": "🔇",
+            "color": "#c53030",
+            "host": "pc",
+            "action": {
+              "type": "media",
+              "key": "mute"
+            }
+          },
+          {
+            "id": "micmute",
+            "label": "Mic Teams",
+            "icon": "🎙️",
+            "color": "#5a4fcf",
+            "host": "pc",
+            "action": {
+              "type": "hotkey",
+              "keys": "ctrl+shift+m"
+            }
+          },
+          {
+            "id": "lock",
+            "label": "Bloquear",
+            "icon": "🔒",
+            "color": "#2d3748",
+            "host": "pc",
+            "action": {
+              "type": "hotkey",
+              "keys": "win+l"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
