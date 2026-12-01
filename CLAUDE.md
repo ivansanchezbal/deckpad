@@ -16,25 +16,19 @@ Comunicar en español. Ivan es ingeniero de redes.
 - `config.json` (en `agent/`) NO se sube: contiene el token, el PIN y los botones de Ivan.
 
 ## Estado (2026-12-01)
-Código terminado en una sesión de Claude en la nube. La APK **nunca se ha compilado** (allí no había
-SDK de Android); el Kotlin solo se ha revisado en sintaxis. El agente sí está probado.
+- Repo público: https://github.com/ivansanchezbal/deckpad (rama `main`).
+- La APK compila en GitHub Actions; la release `v1` está publicada y copiada en `tablet\deckpad.apk`
+  del PC. Todavía no se ha probado en la tableta.
+- El agente está probado en Linux; en Windows falta ejecutar el instalador nuevo.
 
 ## Pendiente — hazlo en este orden
-1. Crear el repo público y subirlo:
-   `gh repo create ivansanchezbal/deckpad --public --source . --push`
-   (si `gh` no tiene sesión: `gh auth login`). La rama es `main`.
-2. Vigilar el workflow: `gh run watch`. Si falla la compilación, corrige el Kotlin o el Gradle, haz push
-   y repite hasta que publique la release con `deckpad.apk`.
-   Gradle 8.7, AGP 8.5.2, Kotlin 1.9.24, compileSdk 34, minSdk 21, JDK 17.
-3. Instalar en el PC: ejecutar `agent\install_windows.bat` (abre el firewall; pide permisos de
-   administrador) y comprobar que `http://localhost:8765/api/ping` responde.
-   Si `C:\Users\ivans\Documents\DeckPad` es una copia antigua sin `.git`, el instalador la enlaza con
-   el repo (necesita Git).
-4. Tableta: descargar la APK de la última release, copiarla como `tablet\deckpad.apk` y ejecutar
-   `tablet\setup_tablet.bat` con la tableta conectada por USB y la depuración activada
-   (`adb` puede estar en el PATH: Ivan ya lo usó con sus teles Xiaomi).
-5. Probar el ciclo completo: apagar y encender el PC (o parar y arrancar el agente) y comprobar que la
+1. Instalar en el PC: ejecutar `agent\install_windows.bat` (abre el firewall; pide permisos de
+   administrador) y comprobar que `http://localhost:8765/api/ping` responde. Si la carpeta no tiene
+   `.git`, el instalador la enlaza con el repo (necesita Git).
+2. Tableta: con la depuración USB activada, ejecutar `tablet\setup_tablet.bat`.
+3. Probar el ciclo completo: apagar y encender el PC (o parar y arrancar el agente) y comprobar que la
    tableta se bloquea a los ~15 s y se despierta y abre DeckPad a los ~5 s.
+4. Si algo falla en la app: corregir, hacer push a main (se publica `v<n>` y la tableta se actualiza).
 
 ## Detalles útiles
 - Agente sin ventana: acceso directo en la carpeta Inicio → `.venv\Scripts\pythonw.exe deckpad.py`.
