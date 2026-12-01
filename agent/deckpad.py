@@ -323,22 +323,28 @@ def print_qr() -> None:
 
 
 def self_update() -> None:
-    """Si la carpeta es un clon de git: git pull al arrancar y, si hay cambios, reinicia."""
+    """Si la carpeta es un clon de git: al arrancar se pone al día con GitHub y se reinicia.
+    Usa fetch + reset --hard: config.json, .venv y los logs no están en git y no se tocan."""
     root = BASE.parent
     if not CFG.get("auto_update", True) or not (root / ".git").exists() or not shutil.which("git"):
         return
     kw = {"cwd": root, "capture_output": True, "text": True}
     if platform.system() == "Windows":
         kw["creationflags"] = 0x08000000  # CREATE_NO_WINDOW: sin ventanas de consola
+
+    def git(*args, timeout=30):
+        return subprocess.run(["git", *args], timeout=timeout, **kw)
+
     try:
-        head = lambda: subprocess.run(["git", "rev-parse", "HEAD"], timeout=10, **kw).stdout.strip()
-        before = head()
-        r = subprocess.run(["git", "pull", "--ff-only", "-q"], timeout=60, **kw)
-        after = head()
-        if r.returncode != 0:
-            print(f"  Actualización omitida: {(r.stderr or r.stdout).strip()[:200]}")
-        elif before and after and before != after:
-            print(f"  Actualizado {before[:7]} -> {after[:7]}. Reiniciando…")
+        f = git("fetch", "-q", "origin", timeout=60)
+        if f.returncode != 0:
+            print(f"  Actualización omitida: {(f.stderr or f.stdout).strip()[:200]}")
+            return
+        local = git("rev-parse", "HEAD").stdout.strip()
+        remote = git("rev-parse", "@{u}").stdout.strip()
+        if local and remote and local != remote:
+            git("reset", "-q", "--hard", "@{u}")
+            print(f"  Actualizado {local[:7]} -> {remote[:7]}. Reiniciando…")
             subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r",
                             str(BASE / "requirements.txt")], timeout=600, **kw)
             os.execv(sys.executable, [sys.executable] + sys.argv)

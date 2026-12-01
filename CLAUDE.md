@@ -31,6 +31,12 @@ Comunicar en español. Ivan es ingeniero de redes.
 4. Si algo falla en la app: corregir, hacer push a main (se publica `v<n>` y la tableta se actualiza).
 
 ## Detalles útiles
+- **Interfaz web:** se edita `agent/web/src/app.js` y se compila a ES5 con `node agent/web/build.js`
+  (Babel; `npm i @babel/core @babel/preset-env regenerator-runtime` en `agent/web`). Hay que subir
+  también el `app.js` generado: la tableta es antigua y su WebView no entiende JS moderno. Si la UI no
+  arranca, `index.html` muestra en pantalla el error y el user-agent.
+- **Firewall:** el instalador borra las reglas de BLOQUEO de entrada para python/pythonw (Windows
+  las crea si se cancela su aviso) y crea reglas TCP 8765 y UDP 8766 para redes privadas.
 - Agente sin ventana: acceso directo en la carpeta Inicio → `.venv\Scripts\pythonw.exe deckpad.py`.
   Log en `agent\deckpad.log`.
 - La página del PIN está en `http://localhost:8765/pair` (solo desde el propio PC).

@@ -46,17 +46,31 @@ Write-Host "Instalando dependencias..."
 & .venv\Scripts\python.exe -m pip install -q --disable-pip-version-check -r requirements.txt
 
 # 2. Firewall (pide permiso de administrador una vez)
-Write-Host "Abriendo puertos en el firewall (acepta el aviso de Windows)..."
-$fw = 'netsh advfirewall firewall delete rule name="DeckPad TCP" >nul & ' +
-      'netsh advfirewall firewall delete rule name="DeckPad UDP" >nul & ' +
-      'netsh advfirewall firewall add rule name="DeckPad TCP" dir=in action=allow protocol=TCP localport=8765 profile=private,domain & ' +
-      'netsh advfirewall firewall add rule name="DeckPad UDP" dir=in action=allow protocol=UDP localport=8766 profile=private,domain'
-try { Start-Process cmd -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList "/c $fw" }
-catch { Write-Host "No se abrió el firewall (aviso cancelado). Vuelve a ejecutar el instalador." -ForegroundColor Yellow }
-$public = Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object NetworkCategory -eq "Public"
-if ($public) {
-    Write-Host "OJO: tu red '$($public.Name)' está como PÚBLICA y el firewall bloqueará la tableta." -ForegroundColor Yellow
-    Write-Host "     Cámbiala a privada: Configuración > Red e Internet > (tu conexión) > Red privada." -ForegroundColor Yellow
+Write-Host "Configurando el firewall (acepta el aviso de Windows)..."
+$public = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object NetworkCategory -eq "Public")
+$makePrivate = $false
+foreach ($n in $public) {
+    $r = Read-Host "Tu red '$($n.Name)' está como PÚBLICA y Windows bloqueará la tableta. ¿La paso a PRIVADA? (S/N)"
+    if ($r -match '^[sS]') { $makePrivate = $true }
+}
+$elev = @'
+$ErrorActionPreference = "SilentlyContinue"
+Get-NetFirewallRule -DisplayName "DeckPad*" | Remove-NetFirewallRule
+# Reglas de BLOQUEO de entrada que Windows crea si se cancela su aviso para Python
+# (el .venv lanza el python base, así que pueden apuntar a cualquiera de los dos)
+Get-NetFirewallApplicationFilter |
+    Where-Object { $_.Program -like "__AGENT__*" -or $_.Program -like "*\python.exe" -or $_.Program -like "*\pythonw.exe" } |
+    Get-NetFirewallRule | Where-Object { $_.Action -eq "Block" -and $_.Direction -eq "Inbound" } | Remove-NetFirewallRule
+New-NetFirewallRule -DisplayName "DeckPad TCP" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private,Domain | Out-Null
+New-NetFirewallRule -DisplayName "DeckPad UDP" -Direction Inbound -Protocol UDP -LocalPort 8766 -Action Allow -Profile Private,Domain | Out-Null
+if (__PRIVATE__) { Get-NetConnectionProfile | Where-Object NetworkCategory -eq "Public" | Set-NetConnectionProfile -NetworkCategory Private }
+'@
+$elev = $elev.Replace("__AGENT__", $PSScriptRoot).Replace("__PRIVATE__", $(if ($makePrivate) { '$true' } else { '$false' }))
+$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($elev))
+try { Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList "-NoProfile -EncodedCommand $enc" }
+catch { Write-Host "No se configuró el firewall (aviso cancelado). Vuelve a ejecutar el instalador." -ForegroundColor Yellow }
+if ($public.Count -gt 0 -and -not $makePrivate) {
+    Write-Host "OJO: con la red como pública la tableta no podrá conectar." -ForegroundColor Yellow
 }
 
 # 3. Arranque automático oculto (pythonw = sin ventana)

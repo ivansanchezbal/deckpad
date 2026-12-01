@@ -48,6 +48,24 @@
     </div>
   </div>
 
+  <div id="diag" hidden style="position:fixed;left:0;right:0;bottom:0;background:#3b1219;color:#fff;
+    font:13px monospace;padding:12px 16px;z-index:99;max-height:45vh;overflow:auto;white-space:pre-wrap"></div>
+  <script>
+    /* Diagnóstico (ES5 puro): si la interfaz no arranca, muestra el error y el navegador. */
+    (function () {
+      var errs = [];
+      window.onerror = function (msg, src, line) { errs.push(msg + " (" + (src || "").split("/").pop() + ":" + line + ")"); };
+      setTimeout(function () {
+        if (window.__deckpadBooted || document.getElementById("login").hidden === false) return;
+        var d = document.getElementById("diag");
+        d.hidden = false;
+        d.style.display = "block";
+        d.textContent = "DeckPad no ha podido arrancar en este navegador.\n\nNavegador: " + navigator.userAgent +
+          "\n\nErrores:\n" + (errs.length ? errs.join("\n") : "(ninguno; ¿responde el PC?)");
+      }, 6000);
+    })();
+  </script>
+  <script src="vendor/fetch.umd.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
