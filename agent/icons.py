@@ -47,6 +47,8 @@ def icon_png(paths: list[str]) -> bytes | None:
     cached = CACHE / f"{key}.png"
     if cached.exists():
         return cached.read_bytes()
+    if (CACHE / f"{key}.none").exists():  # ya se intentó y no tiene icono: no repetir el trabajo
+        return None
     try:
         from icoextract import IconExtractor
         from PIL import Image
@@ -61,6 +63,8 @@ def icon_png(paths: list[str]) -> bytes | None:
         buf = io.BytesIO()
         img.save(buf, "PNG")
     except Exception:  # noqa: BLE001 - sin icono, formato raro… la UI usa el emoji
+        CACHE.mkdir(exist_ok=True)
+        (CACHE / f"{key}.none").touch()
         return None
     CACHE.mkdir(exist_ok=True)
     cached.write_bytes(buf.getvalue())

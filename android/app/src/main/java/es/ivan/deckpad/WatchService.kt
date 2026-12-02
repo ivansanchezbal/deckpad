@@ -33,7 +33,8 @@ class WatchService : Service() {
         private const val CH_WAKE = "wake"
         private const val ID_STATUS = 1
         private const val ID_WAKE = 2
-        private const val FAILS_TO_OFF = 3
+        /** Sin respuesta durante este tiempo = PC apagado (tolera reinicios y cortes de wifi). */
+        private const val OFF_AFTER_MS = 45_000L
 
         fun start(c: Context) {
             if (Prefs.url(c) == null) return
@@ -77,36 +78,40 @@ class WatchService : Service() {
 
     // ------------------------------------------------------------------ bucle
     private fun loop() {
-        var fails = 0
+        var lastOk = 0L
         while (running) {
             val base = Prefs.base(this)
             if (base != null) {
-                val ok = probe("$base/api/ping?watch=${Prefs.watch(this)}")
+                // un reintento rápido antes de contar el fallo
+                val ok = probe("$base/api/ping?watch=${Prefs.watch(this)}") ||
+                    (sleepQuiet(1000) && probe("$base/api/ping?watch=${Prefs.watch(this)}"))
+                val now = System.currentTimeMillis()
                 if (ok) {
-                    fails = 0
+                    lastOk = now
                     Updater.maybeCheck(this)   // como mucho cada 6 h
                     if (pcOnline != true) {
                         pcOnline = true
                         onPcOn()
                     }
-                } else {
-                    fails++
-                    if (fails >= FAILS_TO_OFF && pcOnline != false) {
-                        val wasOn = pcOnline == true
-                        pcOnline = false
-                        if (wasOn) onPcOff() else updateStatus("PC apagado")
-                    }
+                } else if (pcOnline != false && (lastOk == 0L || now - lastOk >= OFF_AFTER_MS)) {
+                    val wasOn = pcOnline == true
+                    pcOnline = false
+                    if (wasOn) onPcOff() else updateStatus("PC apagado")
                 }
             }
-            try { Thread.sleep(5000) } catch (e: InterruptedException) { return }
+            if (!sleepQuiet(5000)) return
         }
     }
+
+    private fun sleepQuiet(ms: Long): Boolean = try { Thread.sleep(ms); true } catch (e: InterruptedException) { false }
 
     private fun probe(url: String): Boolean = try {
         val con = URL(url).openConnection() as HttpURLConnection
         con.connectTimeout = 2500
         con.readTimeout = 2500
         con.useCaches = false
+        // conexión nueva en cada sondeo: evita reutilizar una que el servidor acaba de cerrar
+        con.setRequestProperty("Connection", "close")
         val ok = con.responseCode == 200 &&
             JSONObject(con.inputStream.bufferedReader().use { it.readText() }).optBoolean("online", false)
         con.disconnect()

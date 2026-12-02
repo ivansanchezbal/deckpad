@@ -30,7 +30,29 @@ from fastapi.staticfiles import StaticFiles
 
 BASE = Path(__file__).resolve().parent
 if sys.stdout is None or sys.stderr is None:  # pythonw (autoarranque sin ventana)
-    _log = open(BASE / "deckpad.log", "a", encoding="utf-8", buffering=1)
+    class _Stamped:
+        """Escribe en deckpad.log con la hora delante de cada línea."""
+        def __init__(self, f):
+            self.f, self.bol = f, True
+
+        def write(self, text):
+            for part in text.splitlines(keepends=True):
+                if self.bol and part.strip():
+                    self.f.write(time.strftime("%Y-%m-%d %H:%M:%S "))
+                self.f.write(part)
+                self.bol = part.endswith("\n")
+            return len(text)
+
+        def flush(self):
+            self.f.flush()
+
+        def isatty(self):  # uvicorn lo consulta al configurar sus logs
+            return False
+
+        def __getattr__(self, name):  # encoding, fileno… del archivo real
+            return getattr(self.f, name)
+
+    _log = _Stamped(open(BASE / "deckpad.log", "a", encoding="utf-8", buffering=1))
     sys.stdout = sys.stdout or _log
     sys.stderr = sys.stderr or _log
 
@@ -445,6 +467,7 @@ def maintenance() -> None:
         try:
             if _code_stamp() != stamp:
                 time.sleep(2)  # deja terminar de copiar el resto de archivos
+                ensure_requirements()  # instala con el servidor viejo aún respondiendo
                 restart()
         except OSError:
             pass
@@ -506,4 +529,4 @@ if __name__ == "__main__":
         import webbrowser
         threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}/pair")).start()
     wait_port_free(CFG.get("bind", "0.0.0.0"), port)
-    uvicorn.run(app, host=CFG.get("bind", "0.0.0.0"), port=port, log_level="warning")
+    uvicorn.run(app, host=CFG.get("bind", "0.0.0.0"), port=port, log_level="warning", timeout_keep_alive=30)

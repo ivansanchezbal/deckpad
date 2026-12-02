@@ -129,6 +129,7 @@
               "keys": "ctrl+shift+esc"
             },
             "icon_exe": [
+              "%SystemRoot%\\SystemResources\\Taskmgr.exe.mun",
               "%SystemRoot%\\System32\\Taskmgr.exe"
             ]
           }
