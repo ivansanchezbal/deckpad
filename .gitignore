@@ -8,3 +8,5 @@ android/local.properties
 *.apk
 agent/deckpad.log
 agent/web/node_modules/
+agent/icons_cache/
+agent/.requirements.sha1

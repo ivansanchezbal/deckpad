@@ -17,20 +17,8 @@
     "columns": 5,
     "widgets": [
       {
-        "type": "clock"
-      },
-      {
         "type": "claude_plan",
         "host": "pc"
-      },
-      {
-        "type": "claude_code",
-        "host": "pc"
-      },
-      {
-        "type": "system",
-        "host": "pc",
-        "title": "PC"
       }
     ],
     "pages": [
@@ -46,7 +34,11 @@
             "action": {
               "type": "app",
               "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-            }
+            },
+            "icon_exe": [
+              "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+              "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
+            ]
           },
           {
             "id": "claude",
@@ -57,13 +49,17 @@
             "action": {
               "type": "url",
               "url": "https://claude.ai"
-            }
+            },
+            "icon_exe": [
+              "%LOCALAPPDATA%\\AnthropicClaude\\claude.exe",
+              "%LOCALAPPDATA%\\Programs\\Claude\\Claude.exe"
+            ]
           },
           {
             "id": "terminal",
             "label": "Terminal",
             "icon": "⌨️",
-            "color": "#2d3748",
+            "color": "#3a3a3c",
             "host": "pc",
             "action": {
               "type": "app",
@@ -85,7 +81,7 @@
             "id": "explorer",
             "label": "Explorador",
             "icon": "📁",
-            "color": "#b7791f",
+            "color": "#ff9f0a",
             "host": "pc",
             "action": {
               "type": "app",
@@ -94,37 +90,47 @@
             }
           },
           {
-            "id": "cvaas",
-            "label": "CVaaS",
-            "icon": "🛰️",
-            "color": "#2f855a",
+            "id": "battlenet",
+            "label": "Battle.net",
+            "icon": "🎮",
+            "color": "#148eff",
             "host": "pc",
             "action": {
-              "type": "url",
-              "url": "https://www.arista.io"
-            }
+              "type": "app",
+              "path": "C:\\Program Files (x86)\\Battle.net\\Battle.net Launcher.exe"
+            },
+            "icon_exe": [
+              "C:\\Program Files (x86)\\Battle.net\\Battle.net.exe",
+              "C:\\Program Files (x86)\\Battle.net\\Battle.net Launcher.exe"
+            ]
           },
           {
             "id": "steam",
             "label": "Steam",
-            "icon": "🎮",
-            "color": "#171a21",
+            "icon": "🕹️",
+            "color": "#1b2838",
             "host": "pc",
             "action": {
               "type": "url",
               "url": "steam://open/main"
-            }
+            },
+            "icon_exe": [
+              "C:\\Program Files (x86)\\Steam\\steam.exe"
+            ]
           },
           {
             "id": "taskmgr",
             "label": "Tareas",
             "icon": "📊",
-            "color": "#4a5568",
+            "color": "#8e8e93",
             "host": "pc",
             "action": {
               "type": "hotkey",
               "keys": "ctrl+shift+esc"
-            }
+            },
+            "icon_exe": [
+              "%SystemRoot%\\System32\\Taskmgr.exe"
+            ]
           }
         ]
       },
@@ -214,6 +220,66 @@
               "type": "hotkey",
               "keys": "win+l"
             }
+          }
+        ]
+      },
+      {
+        "name": "Juegos",
+        "buttons": [
+          {
+            "id": "games_steam",
+            "label": "Steam",
+            "icon": "🕹️",
+            "color": "#1b2838",
+            "host": "pc",
+            "action": {
+              "type": "url",
+              "url": "steam://open/main"
+            },
+            "icon_exe": [
+              "C:\\Program Files (x86)\\Steam\\steam.exe"
+            ]
+          },
+          {
+            "id": "games_epic",
+            "label": "Epic Games",
+            "icon": "🎯",
+            "color": "#2a2a2a",
+            "host": "pc",
+            "action": {
+              "type": "url",
+              "url": "com.epicgames.launcher://store"
+            },
+            "icon_exe": [
+              "C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win64\\EpicGamesLauncher.exe",
+              "C:\\Program Files (x86)\\Epic Games\\Launcher\\Portal\\Binaries\\Win32\\EpicGamesLauncher.exe"
+            ]
+          },
+          {
+            "id": "games_gog",
+            "label": "GOG Galaxy",
+            "icon": "🌌",
+            "color": "#86328a",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "C:\\Program Files (x86)\\GOG Galaxy\\GalaxyClient.exe"
+            }
+          },
+          {
+            "id": "games_battlenet",
+            "label": "Battle.net",
+            "icon": "🎮",
+            "color": "#148eff",
+            "host": "pc",
+            "action": {
+              "type": "app",
+              "path": "C:\\Program Files (x86)\\Battle.net\\Battle.net Launcher.exe"
+            },
+            "icon_exe": [
+              "C:\\Program Files (x86)\\Battle.net\\Battle.net.exe",
+              "C:\\Program Files (x86)\\Battle.net\\Battle.net Launcher.exe"
+            ]
           }
         ]
       }

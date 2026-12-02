@@ -997,13 +997,26 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       var _loop = function _loop() {
         var b = _step.value;
         var k = el("button", "key");
+        k.style.width = "".concat(100 / cols, "%");
+        var ico = el("span", "ico");
         if (b.color) {
-          k.style.setProperty("--c", b.color);
-          k.style.backgroundColor = b.color;
+          ico.style.setProperty("--c", b.color);
+          ico.style.backgroundColor = b.color;
         }
-        k.style.width = "calc(".concat(100 / cols, "% - 16px)");
-        var icon = b.icon && /^(https?:|\/|data:)/.test(b.icon) ? "<img src=\"".concat(esc(b.icon), "\" alt=\"\">") : esc(b.icon || "▪");
-        k.innerHTML = "<span class=\"ico\">".concat(icon, "</span><span class=\"lbl\">").concat(esc(b.label || b.id), "</span>");
+        ico.innerHTML = b.icon && /^(https?:|\/|data:)/.test(b.icon) ? "<img src=\"".concat(esc(b.icon), "\" alt=\"\">") : esc(b.icon || "▪");
+        if (b.real_icon !== false) {
+          var img = new Image();
+          img.onload = function () {
+            ico.className = "ico real";
+            ico.style.backgroundColor = "";
+            ico.style.removeProperty("--c");
+            ico.innerHTML = "";
+            ico.appendChild(img);
+          };
+          img.src = "/api/icon/".concat(encodeURIComponent(b.id), "?token=").concat(encodeURIComponent(TOKEN));
+        }
+        k.appendChild(ico);
+        k.appendChild(el("span", "lbl", esc(b.label || b.id)));
         k.dataset.host = hostOf(b);
         k.onclick = function () {
           return press(b, k);
@@ -1095,6 +1108,13 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
           case 3:
             box = $("#hosts");
             box.innerHTML = "";
+            if (!(Object.keys(HOSTS).length < 2)) {
+              _context9.n = 4;
+              break;
+            }
+            applyHostState();
+            return _context9.a(2);
+          case 4:
             for (_i = 0, _Object$keys = Object.keys(HOSTS); _i < _Object$keys.length; _i++) {
               name = _Object$keys[_i];
               st = HOSTS[name];
@@ -1103,7 +1123,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               box.appendChild(h);
             }
             applyHostState();
-          case 4:
+          case 5:
             return _context9.a(2);
         }
       }, _callee9, null, [[0, 2]]);
@@ -1125,12 +1145,12 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   function untilText(iso) {
     if (!iso) return "";
     var ms = new Date(iso) - Date.now();
-    if (ms <= 0) return "reiniciando…";
+    if (ms <= 0) return "Reiniciando…";
     var m = Math.round(ms / 60000),
       d = Math.floor(m / 1440),
       h = Math.floor(m % 1440 / 60);
-    if (d) return "se reinicia en ".concat(d, "d ").concat(h, "h");
-    return "se reinicia en ".concat(h ? h + "h " : "").concat(m % 60, "m");
+    if (d) return "Se reinicia en ".concat(d, " d ").concat(h, " h");
+    return "Se reinicia en ".concat(h ? h + " h " : "").concat(m % 60, " min");
   }
   function meter(label, pct, sub) {
     var p = Math.max(0, Math.min(100, pct == null ? 0 : pct));
@@ -1138,6 +1158,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   var dataUrl = function dataUrl(src, host) {
     return "/api/data/".concat(src) + (host ? "?host=".concat(encodeURIComponent(host)) : "");
+  };
+  var head = function head(title, pill, grey) {
+    return "<div class=\"w-head\">".concat(esc(title)).concat(pill ? " <span class=\"pill".concat(grey ? " grey" : "", "\">").concat(esc(pill), "</span>") : "", "</div>");
   };
   var WIDGETS = {
     clock: {
@@ -1149,10 +1172,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             while (1) switch (_context.n) {
               case 0:
                 d = new Date();
-                box.innerHTML = "<div class=\"clock-time\">".concat(d.toLocaleTimeString("es-ES", {
+                box.innerHTML = "".concat(head("Hoy"), "<div class=\"big\">").concat(d.toLocaleTimeString("es-ES", {
                   hour: "2-digit",
                   minute: "2-digit"
-                }), "</div>\n          <div class=\"clock-date\">").concat(cap(d.toLocaleDateString("es-ES", {
+                }), "</div>\n          <div class=\"sub\">").concat(cap(d.toLocaleDateString("es-ES", {
                   weekday: "long",
                   day: "numeric",
                   month: "long"
@@ -1166,9 +1189,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     },
     claude_plan: {
       every: 60000,
+      wide: true,
       render: function render(w, box) {
         return _asyncToGenerator(_regenerator().m(function _callee2() {
-          var d, html;
+          var d, plan, bars;
           return _regenerator().w(function (_context2) {
             while (1) switch (_context2.n) {
               case 0:
@@ -1180,15 +1204,15 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                   _context2.n = 2;
                   break;
                 }
-                box.innerHTML = "<h3>Plan Claude</h3><div class=\"err\">".concat(esc(d.error), "</div>");
+                box.innerHTML = "".concat(head("✳ Plan Claude"), "<div class=\"err\">").concat(esc(d.error), "</div>");
                 return _context2.a(2);
               case 2:
-                html = "<h3>Plan Claude <span class=\"tag\">".concat(esc(d.plan || "")).concat(d.stale ? " · sin actualizar" : "", "</span></h3>");
-                if (d.five_hour) html += meter("Sesión (5 h)", d.five_hour.pct, untilText(d.five_hour.resets_at));
-                if (d.seven_day) html += meter("Semanal", d.seven_day.pct, untilText(d.seven_day.resets_at));
-                if (d.seven_day_opus) html += meter("Semanal Opus", d.seven_day_opus.pct);
-                if (d.seven_day_sonnet) html += meter("Semanal Sonnet", d.seven_day_sonnet.pct);
-                box.innerHTML = html;
+                plan = d.plan ? cap(d.plan) : "";
+                bars = "";
+                if (d.five_hour) bars += meter("Sesión · 5 h", d.five_hour.pct, untilText(d.five_hour.resets_at));
+                if (d.seven_day) bars += meter("Semanal", d.seven_day.pct, untilText(d.seven_day.resets_at));
+                if (d.seven_day_opus) bars += meter("Semanal Opus", d.seven_day_opus.pct);
+                box.innerHTML = "".concat(head("✳ Plan Claude", d.stale ? "sin actualizar" : plan, d.stale), "<div class=\"duo\">").concat(bars, "</div>");
               case 3:
                 return _context2.a(2);
             }
@@ -1200,7 +1224,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       every: 60000,
       render: function render(w, box) {
         return _asyncToGenerator(_regenerator().m(function _callee3() {
-          var d, top;
+          var d;
           return _regenerator().w(function (_context3) {
             while (1) switch (_context3.n) {
               case 0:
@@ -1208,8 +1232,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 return api(dataUrl("claude_code", w.host));
               case 1:
                 d = _context3.v;
-                top = Object.keys(d.models || {})[0] || "—";
-                box.innerHTML = "<h3>Claude Code hoy</h3>\n          <div class=\"big-num\">".concat(fmtTok(d.total || 0), "</div><div class=\"sub\">tokens \xB7 ").concat(d.messages || 0, " respuestas</div>\n          <div class=\"kv\"><span>Entrada</span><span>").concat(fmtTok(d.input || 0), "</span>\n          <span>Salida</span><span>").concat(fmtTok(d.output || 0), "</span>\n          <span>Cach\xE9 (lect.)</span><span>").concat(fmtTok(d.cache_read || 0), "</span>\n          <span>Modelo</span><span>").concat(esc(top.replace(/^claude-/, "")), "</span></div>");
+                box.innerHTML = "".concat(head("Claude Code hoy"), "<div class=\"big\">").concat(fmtTok(d.total || 0), "</div>\n          <div class=\"sub\">tokens \xB7 ").concat(d.messages || 0, " respuestas</div>");
               case 2:
                 return _context3.a(2);
             }
@@ -1221,7 +1244,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       every: 5000,
       render: function render(w, box) {
         return _asyncToGenerator(_regenerator().m(function _callee4() {
-          var d, net;
+          var d;
           return _regenerator().w(function (_context4) {
             while (1) switch (_context4.n) {
               case 0:
@@ -1229,10 +1252,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 return api(dataUrl("system", w.host));
               case 1:
                 d = _context4.v;
-                net = function net(k) {
-                  return k >= 1000 ? (k / 1000).toFixed(1) + " Mb/s" : k + " kb/s";
-                };
-                box.innerHTML = "<h3>".concat(esc(w.title || w.host || "Sistema")).concat(d.temp ? " <span class=\"tag\">".concat(d.temp, " \xB0C</span>") : "", "</h3>\n          ").concat(meter("CPU", d.cpu)).concat(meter("RAM", d.ram, "".concat(d.ram_used_gb, " / ").concat(d.ram_total_gb, " GB")), "\n          <div class=\"kv\"><span>\u2193 Red</span><span>").concat(net(d.net_rx_kbps), "</span><span>\u2191 Red</span><span>").concat(net(d.net_tx_kbps), "</span></div>");
+                box.innerHTML = "".concat(head(w.title || w.host || "Sistema", d.temp ? "".concat(d.temp, " \xB0C") : "", true), "\n          <div class=\"duo\">").concat(meter("CPU", d.cpu)).concat(meter("RAM", d.ram), "</div>");
               case 2:
                 return _context4.a(2);
             }
@@ -1254,7 +1274,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         var w = _step2.value;
         var def = WIDGETS[w.type];
         if (!def) return 1;
-        var card = el("div", "widget");
+        var card = el("div", "widget" + (def.wide ? " wide" : ""));
         box.appendChild(card);
         var tick = function () {
           var _tick = _asyncToGenerator(_regenerator().m(function _callee5() {
@@ -1266,7 +1286,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                     _context5.n = 1;
                     break;
                   }
-                  card.innerHTML = "<h3>".concat(esc(w.title || w.type), "</h3><div class=\"err\">").concat(esc(w.host), " sin conexi\xF3n</div>");
+                  card.innerHTML = "".concat(head(w.title || w.type), "<div class=\"err\">").concat(esc(w.host), " sin conexi\xF3n</div>");
                   return _context5.a(2);
                 case 1:
                   _context5.p = 1;
@@ -1278,7 +1298,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 case 3:
                   _context5.p = 3;
                   _t = _context5.v;
-                  card.innerHTML = "<h3>".concat(esc(w.title || w.type), "</h3><div class=\"err\">").concat(esc(_t.message), "</div>");
+                  card.innerHTML = "".concat(head(w.title || w.type), "<div class=\"err\">").concat(esc(_t.message), "</div>");
                 case 4:
                   return _context5.a(2);
               }

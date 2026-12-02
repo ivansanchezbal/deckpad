@@ -25,7 +25,7 @@ from pathlib import Path
 import psutil
 import uvicorn
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 BASE = Path(__file__).resolve().parent
@@ -36,6 +36,7 @@ if sys.stdout is None or sys.stderr is None:  # pythonw (autoarranque sin ventan
 
 import actions  # noqa: E402
 import claude_usage  # noqa: E402
+import icons  # noqa: E402
 
 _ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 CONFIG_PATH = Path(_ARGS[0]).resolve() if _ARGS else BASE / "config.json"
@@ -309,6 +310,41 @@ ol{{text-align:left;display:inline-block;color:#c9d1d9;line-height:1.7}}</style>
 <div class="qr" style="margin-top:14px">{svg}</div><p><code>{url}</code></p></details><p style="color:#8b949e">La tableta y este equipo tienen que estar en la misma red.</p></div></body></html>"""
 
 
+# ------------------------------------------------------------------ iconos originales
+def _png(data: bytes | None) -> Response:
+    if not data:
+        raise HTTPException(404, "Sin icono")
+    return Response(data, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/icon/{button_id}", dependencies=[Depends(auth)])
+def button_icon(button_id: str):
+    """Icono real del programa del botón (la tableta lo pide con ?token=)."""
+    b = _find_button(button_id)
+    paths = icons.candidates(b)
+    if not paths:
+        raise HTTPException(404, "Sin icono")
+    if is_local(b.get("host")):
+        return _png(icons.icon_png(paths))
+    h = cfg().get("hosts", {}).get(b["host"])
+    if not h:
+        raise HTTPException(404, "Host desconocido")
+    from urllib.parse import quote
+    req = urllib.request.Request(h["url"].rstrip("/") + "/api/exe-icon?paths=" + quote("|".join(paths)),
+                                 headers={"X-DeckPad-Token": h.get("token", "")})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return _png(r.read())
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(404, "Sin icono") from e
+
+
+@app.get("/api/exe-icon", dependencies=[Depends(auth)])
+def exe_icon(paths: str):
+    """La usa el hub para pedir a otro host el icono de uno de sus programas."""
+    return _png(icons.icon_png(paths.split("|")))
+
+
 app.mount("/", StaticFiles(directory=BASE / "web", html=True), name="web")
 
 
@@ -322,34 +358,99 @@ def print_qr() -> None:
         pass
 
 
-def self_update() -> None:
-    """Si la carpeta es un clon de git: al arrancar se pone al día con GitHub y se reinicia.
-    Usa fetch + reset --hard: config.json, .venv y los logs no están en git y no se tocan."""
+# ------------------------------------------------------------------ actualización y reinicio
+NOWIN = {"creationflags": 0x08000000} if platform.system() == "Windows" else {}  # sin consolas
+
+
+def ensure_requirements() -> None:
+    """Instala dependencias nuevas si requirements.txt ha cambiado desde la última vez."""
+    req = BASE / "requirements.txt"
+    mark = BASE / ".requirements.sha1"
+    try:
+        digest = __import__("hashlib").sha1(req.read_bytes()).hexdigest()
+        if mark.exists() and mark.read_text().strip() == digest:
+            return
+        print("  Instalando dependencias…")
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
+                            "-r", str(req)], capture_output=True, text=True, timeout=900, **NOWIN)
+        if r.returncode == 0:
+            mark.write_text(digest)
+        else:
+            print(f"  pip falló: {(r.stderr or r.stdout).strip()[-300:]}")
+    except Exception as e:  # noqa: BLE001
+        print(f"  No se pudieron revisar las dependencias: {e}")
+
+
+def git_update() -> bool:
+    """Si la carpeta es un clon de git, se pone al día con GitHub (fetch + reset --hard).
+    config.json, .venv, la caché de iconos y los logs no están en git y no se tocan.
+    Devuelve True si ha cambiado algo."""
     root = BASE.parent
-    if not CFG.get("auto_update", True) or not (root / ".git").exists() or not shutil.which("git"):
-        return
-    kw = {"cwd": root, "capture_output": True, "text": True}
-    if platform.system() == "Windows":
-        kw["creationflags"] = 0x08000000  # CREATE_NO_WINDOW: sin ventanas de consola
+    if not cfg().get("auto_update", True) or not (root / ".git").exists() or not shutil.which("git"):
+        return False
 
     def git(*args, timeout=30):
-        return subprocess.run(["git", *args], timeout=timeout, **kw)
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=timeout, **NOWIN)
 
     try:
         f = git("fetch", "-q", "origin", timeout=60)
         if f.returncode != 0:
             print(f"  Actualización omitida: {(f.stderr or f.stdout).strip()[:200]}")
-            return
+            return False
         local = git("rev-parse", "HEAD").stdout.strip()
-        remote = git("rev-parse", "@{u}").stdout.strip()
-        if local and remote and local != remote:
+        upstream = git("rev-parse", "@{u}").stdout.strip()
+        if local and upstream and local != upstream:
             git("reset", "-q", "--hard", "@{u}")
-            print(f"  Actualizado {local[:7]} -> {remote[:7]}. Reiniciando…")
-            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r",
-                            str(BASE / "requirements.txt")], timeout=600, **kw)
-            os.execv(sys.executable, [sys.executable] + sys.argv)
-    except Exception as e:  # noqa: BLE001 - sin red, sin git… arrancamos igual
+            print(f"  Actualizado {local[:7]} -> {upstream[:7]}")
+            return True
+    except Exception as e:  # noqa: BLE001 - sin red, sin git… seguimos igual
         print(f"  Actualización omitida: {e}")
+    return False
+
+
+def restart() -> None:
+    """Arranca una copia nueva del agente y termina esta (la nueva espera a que el puerto quede libre)."""
+    print("  Reiniciando el agente…")
+    args = [sys.executable] + sys.argv
+    if platform.system() == "Windows":
+        subprocess.Popen(args, cwd=BASE, close_fds=True, creationflags=0x00000008 | 0x00000200)
+    else:
+        subprocess.Popen(args, cwd=BASE, close_fds=True, start_new_session=True)
+    os._exit(0)
+
+
+def _code_stamp() -> tuple:
+    files = sorted(BASE.glob("*.py")) + [BASE / "requirements.txt"]
+    return tuple((f.name, f.stat().st_mtime_ns) for f in files if f.exists())
+
+
+def maintenance() -> None:
+    """Cada 5 s: si cambia el código del agente, se reinicia. Cada 15 min: busca versión nueva en GitHub."""
+    stamp = _code_stamp()
+    last_git = time.time()
+    while True:
+        time.sleep(5)
+        if time.time() - last_git > 15 * 60:
+            last_git = time.time()
+            git_update()  # si cambia algún .py, la comprobación de abajo reinicia
+        try:
+            if _code_stamp() != stamp:
+                time.sleep(2)  # deja terminar de copiar el resto de archivos
+                restart()
+        except OSError:
+            pass
+
+
+def wait_port_free(host: str, port: int, seconds: int = 20) -> None:
+    import socket
+    end = time.time() + seconds
+    while time.time() < end:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind((host, port))
+                return
+            except OSError:
+                time.sleep(0.5)
 
 
 def discovery_responder() -> None:
@@ -375,9 +476,12 @@ def discovery_responder() -> None:
 
 
 if __name__ == "__main__":
-    if "--qr" not in sys.argv:
-        self_update()
     port = int(CFG.get("port", 8765))
+    if "--qr" not in sys.argv:
+        if git_update():
+            ensure_requirements()
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+        ensure_requirements()
     if "--qr" in sys.argv:  # p.ej. en la Pi por SSH:  python deckpad.py --qr
         print(pair_url())
         print_qr()
@@ -388,7 +492,9 @@ if __name__ == "__main__":
     print(f"  (página con PIN y QR: http://localhost:{port}/pair)\n")
     import threading
     threading.Thread(target=discovery_responder, daemon=True).start()
+    threading.Thread(target=maintenance, daemon=True).start()
     if CFG.get("open_pair_page", True) and platform.system() == "Windows":
         import webbrowser
         threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{port}/pair")).start()
+    wait_port_free(CFG.get("bind", "0.0.0.0"), port)
     uvicorn.run(app, host=CFG.get("bind", "0.0.0.0"), port=port, log_level="warning")

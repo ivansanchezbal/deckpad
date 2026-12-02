@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="theme-color" content="#eef2ff">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -11,20 +11,18 @@
   <title>DeckPad</title>
 </head>
 <body>
-  <aside id="side">
-    <div id="widgets"></div>
-    <div id="side-foot">
-      <div id="hosts"></div>
-      <div class="foot-btns">
-        <button id="btn-full" title="Pantalla completa">⛶</button>
-        <button id="btn-settings" title="Ajustes">⚙</button>
-      </div>
+  <header>
+    <div id="hosts"></div>
+    <nav id="tabs" class="seg"></nav>
+    <div class="head-btns">
+      <button id="btn-full" title="Pantalla completa">⛶</button>
+      <button id="btn-settings" title="Ajustes">⚙︎</button>
     </div>
-  </aside>
-  <main>
-    <nav id="tabs"></nav>
-    <section id="grid"></section>
-  </main>
+  </header>
+
+  <section id="grid"></section>
+
+  <footer id="widgets"></footer>
 
   <div id="toast"></div>
 

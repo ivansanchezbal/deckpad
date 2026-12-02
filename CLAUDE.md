@@ -35,6 +35,12 @@ Comunicar en español. Ivan es ingeniero de redes.
   (Babel; `npm i @babel/core @babel/preset-env regenerator-runtime` en `agent/web`). Hay que subir
   también el `app.js` generado: la tableta es antigua y su WebView no entiende JS moderno. Si la UI no
   arranca, `index.html` muestra en pantalla el error y el user-agent.
+- **Iconos originales:** `agent/icons.py` extrae el icono del `.exe` (icoextract + Pillow) para
+  `/api/icon/<id>`; cada botón puede llevar `icon_exe` (ruta o lista). Si no hay icono, se usa el emoji.
+- **Actualizar sin tocar nada:** el agente se reinicia solo si cambia algún `agent/*.py` o
+  `requirements.txt` (hilo `maintenance`), busca commits nuevos en GitHub cada 15 min e instala
+  dependencias nuevas al arrancar. La interfaz (`web/`) y `config.json` se sirven en caliente: basta
+  con escribir los archivos en el PC y recargar la tableta.
 - **Firewall:** el instalador borra las reglas de BLOQUEO de entrada para python/pythonw (Windows
   las crea si se cancela su aviso) y crea reglas TCP 8765 y UDP 8766 para redes privadas.
 - Agente sin ventana: acceso directo en la carpeta Inicio → `.venv\Scripts\pythonw.exe deckpad.py`.

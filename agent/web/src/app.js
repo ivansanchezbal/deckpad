@@ -112,11 +112,25 @@
     const buttons = (DECK.deck.pages[page] || {}).buttons || [];
     for (const b of buttons) {
       const k = el("button", "key");
-      if (b.color) { k.style.setProperty("--c", b.color); k.style.backgroundColor = b.color; }
-      k.style.width = `calc(${100 / cols}% - 16px)`;   // solo cuenta sin CSS Grid
-      const icon = b.icon && /^(https?:|\/|data:)/.test(b.icon)
+      k.style.width = `${100 / cols}%`;   // solo cuenta sin CSS Grid
+      const ico = el("span", "ico");
+      if (b.color) { ico.style.setProperty("--c", b.color); ico.style.backgroundColor = b.color; }
+      ico.innerHTML = b.icon && /^(https?:|\/|data:)/.test(b.icon)
         ? `<img src="${esc(b.icon)}" alt="">` : esc(b.icon || "▪");
-      k.innerHTML = `<span class="ico">${icon}</span><span class="lbl">${esc(b.label || b.id)}</span>`;
+      // Icono original del programa: se pide al PC y, si llega, sustituye al emoji
+      if (b.real_icon !== false) {
+        const img = new Image();
+        img.onload = () => {
+          ico.className = "ico real";
+          ico.style.backgroundColor = "";
+          ico.style.removeProperty("--c");
+          ico.innerHTML = "";
+          ico.appendChild(img);
+        };
+        img.src = `/api/icon/${encodeURIComponent(b.id)}?token=${encodeURIComponent(TOKEN)}`;
+      }
+      k.appendChild(ico);
+      k.appendChild(el("span", "lbl", esc(b.label || b.id)));
       k.dataset.host = hostOf(b);
       k.onclick = () => press(b, k);
       grid.appendChild(k);
@@ -145,6 +159,7 @@
     try { HOSTS = await api("/api/hosts"); } catch (e) { return; }
     const box = $("#hosts");
     box.innerHTML = "";
+    if (Object.keys(HOSTS).length < 2) { applyHostState(); return; }   // solo el PC: no hace falta
     for (const name of Object.keys(HOSTS)) {
       const st = HOSTS[name];
       const h = el("span", "host" + (st.online ? " on" : ""), esc(name));
@@ -167,10 +182,10 @@
   function untilText(iso) {
     if (!iso) return "";
     const ms = new Date(iso) - Date.now();
-    if (ms <= 0) return "reiniciando…";
+    if (ms <= 0) return "Reiniciando…";
     const m = Math.round(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
-    if (d) return `se reinicia en ${d}d ${h}h`;
-    return `se reinicia en ${h ? h + "h " : ""}${m % 60}m`;
+    if (d) return `Se reinicia en ${d} d ${h} h`;
+    return `Se reinicia en ${h ? h + " h " : ""}${m % 60} min`;
   }
   function meter(label, pct, sub) {
     const p = Math.max(0, Math.min(100, pct == null ? 0 : pct));
@@ -179,49 +194,46 @@
   }
   const dataUrl = (src, host) => `/api/data/${src}` + (host ? `?host=${encodeURIComponent(host)}` : "");
 
+  const head = (title, pill, grey) =>
+    `<div class="w-head">${esc(title)}${pill ? ` <span class="pill${grey ? " grey" : ""}">${esc(pill)}</span>` : ""}</div>`;
+
   const WIDGETS = {
     clock: {
       every: 1000,
       async render(w, box) {
         const d = new Date();
-        box.innerHTML = `<div class="clock-time">${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</div>
-          <div class="clock-date">${cap(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</div>`;
+        box.innerHTML = `${head("Hoy")}<div class="big">${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</div>
+          <div class="sub">${cap(d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</div>`;
       },
     },
     claude_plan: {
       every: 60000,
+      wide: true,
       async render(w, box) {
         const d = await api(dataUrl("claude_plan", w.host));
-        if (!d.ok) { box.innerHTML = `<h3>Plan Claude</h3><div class="err">${esc(d.error)}</div>`; return; }
-        let html = `<h3>Plan Claude <span class="tag">${esc(d.plan || "")}${d.stale ? " · sin actualizar" : ""}</span></h3>`;
-        if (d.five_hour) html += meter("Sesión (5 h)", d.five_hour.pct, untilText(d.five_hour.resets_at));
-        if (d.seven_day) html += meter("Semanal", d.seven_day.pct, untilText(d.seven_day.resets_at));
-        if (d.seven_day_opus) html += meter("Semanal Opus", d.seven_day_opus.pct);
-        if (d.seven_day_sonnet) html += meter("Semanal Sonnet", d.seven_day_sonnet.pct);
-        box.innerHTML = html;
+        if (!d.ok) { box.innerHTML = `${head("✳ Plan Claude")}<div class="err">${esc(d.error)}</div>`; return; }
+        const plan = d.plan ? cap(d.plan) : "";
+        let bars = "";
+        if (d.five_hour) bars += meter("Sesión · 5 h", d.five_hour.pct, untilText(d.five_hour.resets_at));
+        if (d.seven_day) bars += meter("Semanal", d.seven_day.pct, untilText(d.seven_day.resets_at));
+        if (d.seven_day_opus) bars += meter("Semanal Opus", d.seven_day_opus.pct);
+        box.innerHTML = `${head("✳ Plan Claude", d.stale ? "sin actualizar" : plan, d.stale)}<div class="duo">${bars}</div>`;
       },
     },
     claude_code: {
       every: 60000,
       async render(w, box) {
         const d = await api(dataUrl("claude_code", w.host));
-        const top = Object.keys(d.models || {})[0] || "—";
-        box.innerHTML = `<h3>Claude Code hoy</h3>
-          <div class="big-num">${fmtTok(d.total || 0)}</div><div class="sub">tokens · ${d.messages || 0} respuestas</div>
-          <div class="kv"><span>Entrada</span><span>${fmtTok(d.input || 0)}</span>
-          <span>Salida</span><span>${fmtTok(d.output || 0)}</span>
-          <span>Caché (lect.)</span><span>${fmtTok(d.cache_read || 0)}</span>
-          <span>Modelo</span><span>${esc(top.replace(/^claude-/, ""))}</span></div>`;
+        box.innerHTML = `${head("Claude Code hoy")}<div class="big">${fmtTok(d.total || 0)}</div>
+          <div class="sub">tokens · ${d.messages || 0} respuestas</div>`;
       },
     },
     system: {
       every: 5000,
       async render(w, box) {
         const d = await api(dataUrl("system", w.host));
-        const net = (k) => (k >= 1000 ? (k / 1000).toFixed(1) + " Mb/s" : k + " kb/s");
-        box.innerHTML = `<h3>${esc(w.title || w.host || "Sistema")}${d.temp ? ` <span class="tag">${d.temp} °C</span>` : ""}</h3>
-          ${meter("CPU", d.cpu)}${meter("RAM", d.ram, `${d.ram_used_gb} / ${d.ram_total_gb} GB`)}
-          <div class="kv"><span>↓ Red</span><span>${net(d.net_rx_kbps)}</span><span>↑ Red</span><span>${net(d.net_tx_kbps)}</span></div>`;
+        box.innerHTML = `${head(w.title || w.host || "Sistema", d.temp ? `${d.temp} °C` : "", true)}
+          <div class="duo">${meter("CPU", d.cpu)}${meter("RAM", d.ram)}</div>`;
       },
     },
   };
@@ -235,15 +247,15 @@
     for (const w of DECK.deck.widgets || []) {
       const def = WIDGETS[w.type];
       if (!def) continue;
-      const card = el("div", "widget");
+      const card = el("div", "widget" + (def.wide ? " wide" : ""));
       box.appendChild(card);
       const tick = async () => {
         if (w.host && HOSTS[w.host] && !HOSTS[w.host].online) {
-          card.innerHTML = `<h3>${esc(w.title || w.type)}</h3><div class="err">${esc(w.host)} sin conexión</div>`;
+          card.innerHTML = `${head(w.title || w.type)}<div class="err">${esc(w.host)} sin conexión</div>`;
           return;
         }
         try { await def.render(w, card); }
-        catch (e) { card.innerHTML = `<h3>${esc(w.title || w.type)}</h3><div class="err">${esc(e.message)}</div>`; }
+        catch (e) { card.innerHTML = `${head(w.title || w.type)}<div class="err">${esc(e.message)}</div>`; }
       };
       tick();
       timers.push(setInterval(tick, w.every || def.every));
