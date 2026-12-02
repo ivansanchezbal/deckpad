@@ -114,6 +114,17 @@
         "name": "Multimedia",
         "buttons": [
           {
+            "id": "yt_to_tablet",
+            "label": "Pasar a la tableta",
+            "icon": "📲",
+            "color": "#ff3b30",
+            "host": "pc",
+            "real_icon": false,
+            "action": {
+              "type": "yt_to_tablet"
+            }
+          },
+          {
             "id": "prev",
             "label": "Anterior",
             "icon": "⏮️",

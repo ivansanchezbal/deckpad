@@ -276,7 +276,76 @@ def press(button_id: str):
     return remote(host, "POST", "/api/exec", b["action"])
 
 
+# ------------------------------------------------------------------ YouTube PC <-> tableta
+# La extensión de Chrome (chrome-extension/) informa cada segundo del vídeo de cada pestaña.
+YT_TABS: dict[str, dict] = {}
+YT_FRESH = 5  # s: una pestaña que no informa en este tiempo se considera cerrada
+
+
+def _local_only(request: Request) -> None:
+    if request.client.host not in ("127.0.0.1", "::1"):
+        raise HTTPException(403, "Solo desde este equipo")
+
+
+@app.post("/api/yt/ext")
+def yt_ext(body: dict, request: Request):
+    """La llama la extensión de Chrome (sin token, solo desde el propio PC)."""
+    _local_only(request)
+    now = time.time()
+    entry = YT_TABS.setdefault(str(body.get("tab", "0")), {"cmds": []})
+    state = body.get("state") or {}
+    entry["state"], entry["at"] = state, now
+    if state.get("videoId") and not state.get("paused"):
+        entry["played_at"] = now
+    for k in [k for k, v in YT_TABS.items() if now - v.get("at", 0) > 60]:
+        YT_TABS.pop(k, None)
+    cmds, entry["cmds"] = entry["cmds"], []
+    return {"cmds": cmds}
+
+
+def _yt_tabs(video_id: str | None = None) -> list[dict]:
+    now = time.time()
+    tabs = [v for v in YT_TABS.values()
+            if now - v.get("at", 0) < YT_FRESH and (v.get("state") or {}).get("videoId")
+            and (video_id is None or v["state"]["videoId"] == video_id)]
+    return sorted(tabs, key=lambda v: (v.get("played_at", 0), v["at"]), reverse=True)
+
+
+def yt_action(action: dict) -> dict:
+    kind = action["type"]
+    if kind == "yt_to_tablet":
+        tabs = _yt_tabs()
+        if not tabs:
+            raise HTTPException(404, "No veo ningún vídeo de YouTube en Chrome. "
+                                     "¿Está instalada la extensión DeckPad · YouTube?")
+        tab = tabs[0]
+        st = tab["state"]
+        t = float(st.get("time") or 0) + (0 if st.get("paused") else time.time() - tab["at"])
+        tab["cmds"].append({"action": "pause"})
+        return {"ok": True, "yt": {"videoId": st["videoId"], "start": max(0, int(t)),
+                                   "title": st.get("title", "")}}
+    if kind == "yt_to_pc":
+        vid, t = action["videoId"], max(0, int(float(action.get("time") or 0)))
+        tabs = _yt_tabs(vid)
+        if tabs:  # la pestaña sigue abierta: seguir ahí
+            tabs[0]["cmds"].append({"action": "seek", "time": t, "play": True})
+        else:     # se cerró: abrir el vídeo en ese segundo
+            actions.run_action({"type": "url", "url": f"https://www.youtube.com/watch?v={vid}&t={t}s"})
+        return {"ok": True}
+    raise HTTPException(400, f"Acción desconocida: {kind}")
+
+
+@app.post("/api/yt/to-pc", dependencies=[Depends(auth)])
+def yt_to_pc(body: dict):
+    """La tableta devuelve el vídeo al PC en el segundo en que lo dejó."""
+    action = {"type": "yt_to_pc", "videoId": body["videoId"], "time": body.get("time", 0)}
+    host = body.get("host")
+    return yt_action(action) if is_local(host) else remote(host, "POST", "/api/exec", action)
+
+
 def exec_local(action: dict) -> dict:
+    if str(action.get("type", "")).startswith("yt_"):
+        return yt_action(action)
     try:
         return actions.run_action(action, CFG)
     except actions.ActionError as e:

@@ -813,16 +813,16 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _api.apply(this, arguments);
   }
   function _api() {
-    _api = _asyncToGenerator(_regenerator().m(function _callee6(path) {
+    _api = _asyncToGenerator(_regenerator().m(function _callee7(path) {
       var opts,
         r,
         body,
-        _args6 = arguments;
-      return _regenerator().w(function (_context6) {
-        while (1) switch (_context6.n) {
+        _args7 = arguments;
+      return _regenerator().w(function (_context7) {
+        while (1) switch (_context7.n) {
           case 0:
-            opts = _args6.length > 1 && _args6[1] !== undefined ? _args6[1] : {};
-            _context6.n = 1;
+            opts = _args7.length > 1 && _args7[1] !== undefined ? _args7[1] : {};
+            _context7.n = 1;
             return fetch(path, Object.assign({}, opts, {
               headers: Object.assign({
                 "X-DeckPad-Token": TOKEN,
@@ -830,29 +830,29 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               }, opts.headers || {})
             }));
           case 1:
-            r = _context6.v;
+            r = _context7.v;
             if (!(r.status === 401)) {
-              _context6.n = 2;
+              _context7.n = 2;
               break;
             }
             showLogin();
             throw new Error("Token incorrecto");
           case 2:
-            _context6.n = 3;
+            _context7.n = 3;
             return r.json().catch(function () {
               return {};
             });
           case 3:
-            body = _context6.v;
+            body = _context7.v;
             if (r.ok) {
-              _context6.n = 4;
+              _context7.n = 4;
               break;
             }
             throw new Error(body.detail || "HTTP ".concat(r.status));
           case 4:
-            return _context6.a(2, body);
+            return _context7.a(2, body);
         }
-      }, _callee6);
+      }, _callee7);
     }));
     return _api.apply(this, arguments);
   }
@@ -894,19 +894,19 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _doLogin.apply(this, arguments);
   }
   function _doLogin() {
-    _doLogin = _asyncToGenerator(_regenerator().m(function _callee7() {
-      var v, r, b, _t2;
-      return _regenerator().w(function (_context7) {
-        while (1) switch (_context7.p = _context7.n) {
+    _doLogin = _asyncToGenerator(_regenerator().m(function _callee8() {
+      var v, r, b, _t3;
+      return _regenerator().w(function (_context8) {
+        while (1) switch (_context8.p = _context8.n) {
           case 0:
             v = $("#login-token").value.trim();
             $("#login-err").textContent = "";
             if (!/^\d{4,6}$/.test(v)) {
-              _context7.n = 7;
+              _context8.n = 7;
               break;
             }
-            _context7.p = 1;
-            _context7.n = 2;
+            _context8.p = 1;
+            _context8.n = 2;
             return fetch("/api/login", {
               method: "POST",
               headers: {
@@ -917,30 +917,30 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               })
             });
           case 2:
-            r = _context7.v;
-            _context7.n = 3;
+            r = _context8.v;
+            _context8.n = 3;
             return r.json().catch(function () {
               return {};
             });
           case 3:
-            b = _context7.v;
+            b = _context8.v;
             if (r.ok) {
-              _context7.n = 4;
+              _context8.n = 4;
               break;
             }
             $("#login-err").textContent = b.detail || "PIN incorrecto";
-            return _context7.a(2);
+            return _context8.a(2);
           case 4:
             TOKEN = b.token;
-            _context7.n = 6;
+            _context8.n = 6;
             break;
           case 5:
-            _context7.p = 5;
-            _t2 = _context7.v;
+            _context8.p = 5;
+            _t3 = _context8.v;
             $("#login-err").textContent = "No se puede conectar con el agente";
-            return _context7.a(2);
+            return _context8.a(2);
           case 6:
-            _context7.n = 8;
+            _context8.n = 8;
             break;
           case 7:
             TOKEN = v;
@@ -950,9 +950,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             $("#login-token").value = "";
             boot();
           case 9:
-            return _context7.a(2);
+            return _context8.a(2);
         }
-      }, _callee7, null, [[1, 5]]);
+      }, _callee8, null, [[1, 5]]);
     }));
     return _doLogin.apply(this, arguments);
   }
@@ -1038,83 +1038,211 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _press.apply(this, arguments);
   }
   function _press() {
-    _press = _asyncToGenerator(_regenerator().m(function _callee8(b, k) {
-      var r, _t3, _t4;
-      return _regenerator().w(function (_context8) {
-        while (1) switch (_context8.p = _context8.n) {
+    _press = _asyncToGenerator(_regenerator().m(function _callee9(b, k) {
+      var r, _t4, _t5;
+      return _regenerator().w(function (_context9) {
+        while (1) switch (_context9.p = _context9.n) {
           case 0:
             if (navigator.vibrate) navigator.vibrate(15);
-            _t3 = b.confirm;
-            if (!_t3) {
-              _context8.n = 2;
+            _t4 = b.confirm;
+            if (!_t4) {
+              _context9.n = 2;
               break;
             }
-            _context8.n = 1;
+            _context9.n = 1;
             return confirmBox("\xBFEjecutar \xAB".concat(b.label || b.id, "\xBB?"));
           case 1:
-            _t3 = !_context8.v;
+            _t4 = !_context9.v;
           case 2:
-            if (!_t3) {
-              _context8.n = 3;
+            if (!_t4) {
+              _context9.n = 3;
               break;
             }
-            return _context8.a(2);
+            return _context9.a(2);
           case 3:
             k.classList.remove("ok", "fail");
-            _context8.p = 4;
-            _context8.n = 5;
+            _context9.p = 4;
+            _context9.n = 5;
             return api("/api/press/".concat(encodeURIComponent(b.id)), {
               method: "POST"
             });
           case 5:
-            r = _context8.v;
+            r = _context9.v;
             void k.offsetWidth;
             k.classList.add(r.ok === false ? "fail" : "ok");
+            if (r.yt) openPlayer(r.yt, hostOf(b));
             if (r.output) toast(r.output.slice(0, 200), r.ok === false);
-            _context8.n = 7;
+            _context9.n = 7;
             break;
           case 6:
-            _context8.p = 6;
-            _t4 = _context8.v;
+            _context9.p = 6;
+            _t5 = _context9.v;
             void k.offsetWidth;
             k.classList.add("fail");
-            toast(_t4.message, true);
+            toast(_t5.message, true);
           case 7:
-            return _context8.a(2);
+            return _context9.a(2);
         }
-      }, _callee8, null, [[4, 6]]);
+      }, _callee9, null, [[4, 6]]);
     }));
     return _press.apply(this, arguments);
   }
+  var ytPlayer = null,
+    ytCurrent = null,
+    ytApi = null;
+  function loadYtApi() {
+    if (ytApi) return ytApi;
+    ytApi = new Promise(function (resolve, reject) {
+      if (window.YT && window.YT.Player) return resolve();
+      window.onYouTubeIframeAPIReady = function () {
+        return resolve();
+      };
+      var sc = document.createElement("script");
+      sc.src = "https://www.youtube.com/iframe_api";
+      sc.onerror = function () {
+        ytApi = null;
+        reject(new Error("Sin conexión con YouTube"));
+      };
+      document.head.appendChild(sc);
+      setTimeout(function () {
+        return reject(new Error("YouTube no responde"));
+      }, 10000);
+    });
+    return ytApi;
+  }
+  function openPlayer(_x4, _x5) {
+    return _openPlayer.apply(this, arguments);
+  }
+  function _openPlayer() {
+    _openPlayer = _asyncToGenerator(_regenerator().m(function _callee0(yt, host) {
+      var _t6;
+      return _regenerator().w(function (_context0) {
+        while (1) switch (_context0.p = _context0.n) {
+          case 0:
+            ytCurrent = {
+              videoId: yt.videoId,
+              start: yt.start,
+              host: host,
+              openedAt: Date.now()
+            };
+            $("#player-title").textContent = yt.title || "YouTube";
+            $("#player").hidden = false;
+            $("#player-box").innerHTML = '<div id="yt-frame"></div>';
+            _context0.p = 1;
+            _context0.n = 2;
+            return loadYtApi();
+          case 2:
+            ytPlayer = new window.YT.Player("yt-frame", {
+              videoId: yt.videoId,
+              playerVars: {
+                start: yt.start,
+                autoplay: 1,
+                playsinline: 1,
+                rel: 0,
+                modestbranding: 1
+              },
+              events: {
+                onReady: function onReady(e) {
+                  try {
+                    e.target.playVideo();
+                  } catch (err) {}
+                }
+              }
+            });
+            _context0.n = 4;
+            break;
+          case 3:
+            _context0.p = 3;
+            _t6 = _context0.v;
+            ytPlayer = null;
+            $("#player-box").innerHTML = "<iframe allow=\"autoplay; fullscreen\" allowfullscreen\n        referrerpolicy=\"strict-origin-when-cross-origin\"\n        src=\"https://www.youtube.com/embed/".concat(encodeURIComponent(yt.videoId), "?start=").concat(yt.start, "&autoplay=1&playsinline=1&rel=0\"></iframe>");
+          case 4:
+            return _context0.a(2);
+        }
+      }, _callee0, null, [[1, 3]]);
+    }));
+    return _openPlayer.apply(this, arguments);
+  }
+  function currentYtTime() {
+    try {
+      if (ytPlayer && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime();
+    } catch (e) {}
+    return ytCurrent ? ytCurrent.start + (Date.now() - ytCurrent.openedAt) / 1000 : 0;
+  }
+  function closePlayer() {
+    try {
+      if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy();
+    } catch (e) {}
+    ytPlayer = null;
+    $("#player-box").innerHTML = "";
+    $("#player").hidden = true;
+  }
+  $("#player-close").onclick = closePlayer;
+  $("#player-back").onclick = _asyncToGenerator(_regenerator().m(function _callee() {
+    var body, _t;
+    return _regenerator().w(function (_context) {
+      while (1) switch (_context.p = _context.n) {
+        case 0:
+          if (ytCurrent) {
+            _context.n = 1;
+            break;
+          }
+          return _context.a(2, closePlayer());
+        case 1:
+          body = {
+            videoId: ytCurrent.videoId,
+            time: currentYtTime(),
+            host: ytCurrent.host
+          };
+          closePlayer();
+          _context.p = 2;
+          _context.n = 3;
+          return api("/api/yt/to-pc", {
+            method: "POST",
+            body: JSON.stringify(body)
+          });
+        case 3:
+          toast("Sigue en el PC");
+          _context.n = 5;
+          break;
+        case 4:
+          _context.p = 4;
+          _t = _context.v;
+          toast(_t.message, true);
+        case 5:
+          return _context.a(2);
+      }
+    }, _callee, null, [[2, 4]]);
+  }));
   function refreshHosts() {
     return _refreshHosts.apply(this, arguments);
   }
   function _refreshHosts() {
-    _refreshHosts = _asyncToGenerator(_regenerator().m(function _callee9() {
-      var box, _i, _Object$keys, name, st, h, _t5;
-      return _regenerator().w(function (_context9) {
-        while (1) switch (_context9.p = _context9.n) {
+    _refreshHosts = _asyncToGenerator(_regenerator().m(function _callee1() {
+      var box, _i, _Object$keys, name, st, h, _t7;
+      return _regenerator().w(function (_context1) {
+        while (1) switch (_context1.p = _context1.n) {
           case 0:
-            _context9.p = 0;
-            _context9.n = 1;
+            _context1.p = 0;
+            _context1.n = 1;
             return api("/api/hosts");
           case 1:
-            HOSTS = _context9.v;
-            _context9.n = 3;
+            HOSTS = _context1.v;
+            _context1.n = 3;
             break;
           case 2:
-            _context9.p = 2;
-            _t5 = _context9.v;
-            return _context9.a(2);
+            _context1.p = 2;
+            _t7 = _context1.v;
+            return _context1.a(2);
           case 3:
             box = $("#hosts");
             box.innerHTML = "";
             if (!(Object.keys(HOSTS).length < 2)) {
-              _context9.n = 4;
+              _context1.n = 4;
               break;
             }
             applyHostState();
-            return _context9.a(2);
+            return _context1.a(2);
           case 4:
             for (_i = 0, _Object$keys = Object.keys(HOSTS); _i < _Object$keys.length; _i++) {
               name = _Object$keys[_i];
@@ -1125,9 +1253,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             }
             applyHostState();
           case 5:
-            return _context9.a(2);
+            return _context1.a(2);
         }
-      }, _callee9, null, [[0, 2]]);
+      }, _callee1, null, [[0, 2]]);
     }));
     return _refreshHosts.apply(this, arguments);
   }
@@ -1167,10 +1295,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     clock: {
       every: 1000,
       render: function render(w, box) {
-        return _asyncToGenerator(_regenerator().m(function _callee() {
+        return _asyncToGenerator(_regenerator().m(function _callee2() {
           var d;
-          return _regenerator().w(function (_context) {
-            while (1) switch (_context.n) {
+          return _regenerator().w(function (_context2) {
+            while (1) switch (_context2.n) {
               case 0:
                 d = new Date();
                 box.innerHTML = "".concat(head("Hoy"), "<div class=\"big\">").concat(d.toLocaleTimeString("es-ES", {
@@ -1182,9 +1310,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                   month: "long"
                 })), "</div>");
               case 1:
-                return _context.a(2);
+                return _context2.a(2);
             }
-          }, _callee);
+          }, _callee2);
         }))();
       }
     },
@@ -1192,21 +1320,21 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       every: 60000,
       wide: true,
       render: function render(w, box) {
-        return _asyncToGenerator(_regenerator().m(function _callee2() {
+        return _asyncToGenerator(_regenerator().m(function _callee3() {
           var d, plan, bars;
-          return _regenerator().w(function (_context2) {
-            while (1) switch (_context2.n) {
+          return _regenerator().w(function (_context3) {
+            while (1) switch (_context3.n) {
               case 0:
-                _context2.n = 1;
+                _context3.n = 1;
                 return api(dataUrl("claude_plan", w.host));
               case 1:
-                d = _context2.v;
+                d = _context3.v;
                 if (d.ok) {
-                  _context2.n = 2;
+                  _context3.n = 2;
                   break;
                 }
                 box.innerHTML = "".concat(head("✳ Plan Claude"), "<div class=\"err\">").concat(esc(d.error), "</div>");
-                return _context2.a(2);
+                return _context3.a(2);
               case 2:
                 plan = d.plan ? cap(d.plan) : "";
                 bars = "";
@@ -1215,34 +1343,14 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 if (d.seven_day_opus) bars += meter("Semanal Opus", d.seven_day_opus.pct);
                 box.innerHTML = "".concat(head("✳ Plan Claude", d.stale ? "sin actualizar" : plan, d.stale), "<div class=\"duo\">").concat(bars, "</div>");
               case 3:
-                return _context2.a(2);
-            }
-          }, _callee2);
-        }))();
-      }
-    },
-    claude_code: {
-      every: 60000,
-      render: function render(w, box) {
-        return _asyncToGenerator(_regenerator().m(function _callee3() {
-          var d;
-          return _regenerator().w(function (_context3) {
-            while (1) switch (_context3.n) {
-              case 0:
-                _context3.n = 1;
-                return api(dataUrl("claude_code", w.host));
-              case 1:
-                d = _context3.v;
-                box.innerHTML = "".concat(head("Claude Code hoy"), "<div class=\"big\">").concat(fmtTok(d.total || 0), "</div>\n          <div class=\"sub\">tokens \xB7 ").concat(d.messages || 0, " respuestas</div>");
-              case 2:
                 return _context3.a(2);
             }
           }, _callee3);
         }))();
       }
     },
-    system: {
-      every: 5000,
+    claude_code: {
+      every: 60000,
       render: function render(w, box) {
         return _asyncToGenerator(_regenerator().m(function _callee4() {
           var d;
@@ -1250,14 +1358,34 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             while (1) switch (_context4.n) {
               case 0:
                 _context4.n = 1;
-                return api(dataUrl("system", w.host));
+                return api(dataUrl("claude_code", w.host));
               case 1:
                 d = _context4.v;
-                box.innerHTML = "".concat(head(w.title || w.host || "Sistema", d.temp ? "".concat(d.temp, " \xB0C") : "", true), "\n          <div class=\"duo\">").concat(meter("CPU", d.cpu)).concat(meter("RAM", d.ram), "</div>");
+                box.innerHTML = "".concat(head("Claude Code hoy"), "<div class=\"big\">").concat(fmtTok(d.total || 0), "</div>\n          <div class=\"sub\">tokens \xB7 ").concat(d.messages || 0, " respuestas</div>");
               case 2:
                 return _context4.a(2);
             }
           }, _callee4);
+        }))();
+      }
+    },
+    system: {
+      every: 5000,
+      render: function render(w, box) {
+        return _asyncToGenerator(_regenerator().m(function _callee5() {
+          var d;
+          return _regenerator().w(function (_context5) {
+            while (1) switch (_context5.n) {
+              case 0:
+                _context5.n = 1;
+                return api(dataUrl("system", w.host));
+              case 1:
+                d = _context5.v;
+                box.innerHTML = "".concat(head(w.title || w.host || "Sistema", d.temp ? "".concat(d.temp, " \xB0C") : "", true), "\n          <div class=\"duo\">").concat(meter("CPU", d.cpu)).concat(meter("RAM", d.ram), "</div>");
+              case 2:
+                return _context5.a(2);
+            }
+          }, _callee5);
         }))();
       }
     }
@@ -1278,32 +1406,32 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         var card = el("div", "widget" + (def.wide ? " wide" : ""));
         box.appendChild(card);
         var tick = function () {
-          var _tick = _asyncToGenerator(_regenerator().m(function _callee5() {
-            var _t;
-            return _regenerator().w(function (_context5) {
-              while (1) switch (_context5.p = _context5.n) {
+          var _tick = _asyncToGenerator(_regenerator().m(function _callee6() {
+            var _t2;
+            return _regenerator().w(function (_context6) {
+              while (1) switch (_context6.p = _context6.n) {
                 case 0:
                   if (!(w.host && HOSTS[w.host] && !HOSTS[w.host].online)) {
-                    _context5.n = 1;
+                    _context6.n = 1;
                     break;
                   }
                   card.innerHTML = "".concat(head(w.title || w.type), "<div class=\"err\">").concat(esc(w.host), " sin conexi\xF3n</div>");
-                  return _context5.a(2);
+                  return _context6.a(2);
                 case 1:
-                  _context5.p = 1;
-                  _context5.n = 2;
+                  _context6.p = 1;
+                  _context6.n = 2;
                   return def.render(w, card);
                 case 2:
-                  _context5.n = 4;
+                  _context6.n = 4;
                   break;
                 case 3:
-                  _context5.p = 3;
-                  _t = _context5.v;
-                  card.innerHTML = "".concat(head(w.title || w.type), "<div class=\"err\">").concat(esc(_t.message), "</div>");
+                  _context6.p = 3;
+                  _t2 = _context6.v;
+                  card.innerHTML = "".concat(head(w.title || w.type), "<div class=\"err\">").concat(esc(_t2.message), "</div>");
                 case 4:
-                  return _context5.a(2);
+                  return _context6.a(2);
               }
-            }, _callee5, null, [[1, 3]]);
+            }, _callee6, null, [[1, 3]]);
           }));
           function tick() {
             return _tick.apply(this, arguments);
@@ -1371,32 +1499,32 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _boot.apply(this, arguments);
   }
   function _boot() {
-    _boot = _asyncToGenerator(_regenerator().m(function _callee0() {
-      var _t6;
-      return _regenerator().w(function (_context0) {
-        while (1) switch (_context0.p = _context0.n) {
+    _boot = _asyncToGenerator(_regenerator().m(function _callee10() {
+      var _t8;
+      return _regenerator().w(function (_context10) {
+        while (1) switch (_context10.p = _context10.n) {
           case 0:
             if (TOKEN) {
-              _context0.n = 1;
+              _context10.n = 1;
               break;
             }
-            return _context0.a(2, showLogin());
+            return _context10.a(2, showLogin());
           case 1:
-            _context0.p = 1;
-            _context0.n = 2;
+            _context10.p = 1;
+            _context10.n = 2;
             return api("/api/deck");
           case 2:
-            DECK = _context0.v;
-            _context0.n = 4;
+            DECK = _context10.v;
+            _context10.n = 4;
             break;
           case 3:
-            _context0.p = 3;
-            _t6 = _context0.v;
-            toast(_t6.message, true);
-            return _context0.a(2);
+            _context10.p = 3;
+            _t8 = _context10.v;
+            toast(_t8.message, true);
+            return _context10.a(2);
           case 4:
             document.title = DECK.deck.title || "DeckPad";
-            _context0.n = 5;
+            _context10.n = 5;
             return refreshHosts();
           case 5:
             renderTabs();
@@ -1405,9 +1533,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             window.__deckpadBooted = true;
             reportClient();
           case 6:
-            return _context0.a(2);
+            return _context10.a(2);
         }
-      }, _callee0, null, [[1, 3]]);
+      }, _callee10, null, [[1, 3]]);
     }));
     return _boot.apply(this, arguments);
   }

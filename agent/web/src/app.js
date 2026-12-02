@@ -146,6 +146,7 @@
       const r = await api(`/api/press/${encodeURIComponent(b.id)}`, { method: "POST" });
       void k.offsetWidth;
       k.classList.add(r.ok === false ? "fail" : "ok");
+      if (r.yt) openPlayer(r.yt, hostOf(b));
       if (r.output) toast(r.output.slice(0, 200), r.ok === false);
     } catch (e) {
       void k.offsetWidth;
@@ -153,6 +154,67 @@
       toast(e.message, true);
     }
   }
+
+  // ------------------------------------------------------------ YouTube: reproductor de la tableta
+  let ytPlayer = null, ytCurrent = null, ytApi = null;
+
+  function loadYtApi() {
+    if (ytApi) return ytApi;
+    ytApi = new Promise((resolve, reject) => {
+      if (window.YT && window.YT.Player) return resolve();
+      window.onYouTubeIframeAPIReady = () => resolve();
+      const sc = document.createElement("script");
+      sc.src = "https://www.youtube.com/iframe_api";
+      sc.onerror = () => { ytApi = null; reject(new Error("Sin conexión con YouTube")); };
+      document.head.appendChild(sc);
+      setTimeout(() => reject(new Error("YouTube no responde")), 10000);
+    });
+    return ytApi;
+  }
+
+  async function openPlayer(yt, host) {
+    ytCurrent = { videoId: yt.videoId, start: yt.start, host, openedAt: Date.now() };
+    $("#player-title").textContent = yt.title || "YouTube";
+    $("#player").hidden = false;
+    $("#player-box").innerHTML = '<div id="yt-frame"></div>';
+    try {
+      await loadYtApi();
+      ytPlayer = new window.YT.Player("yt-frame", {
+        videoId: yt.videoId,
+        playerVars: { start: yt.start, autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        events: { onReady: (e) => { try { e.target.playVideo(); } catch (err) { /* sin autoplay */ } } },
+      });
+    } catch (e) {
+      // sin la API de YouTube: reproductor simple (el segundo de vuelta se estima)
+      ytPlayer = null;
+      $("#player-box").innerHTML = `<iframe allow="autoplay; fullscreen" allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin"
+        src="https://www.youtube.com/embed/${encodeURIComponent(yt.videoId)}?start=${yt.start}&autoplay=1&playsinline=1&rel=0"></iframe>`;
+    }
+  }
+
+  function currentYtTime() {
+    try { if (ytPlayer && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime(); } catch (e) { /* estimar */ }
+    return ytCurrent ? ytCurrent.start + (Date.now() - ytCurrent.openedAt) / 1000 : 0;
+  }
+
+  function closePlayer() {
+    try { if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy(); } catch (e) { /* ya cerrado */ }
+    ytPlayer = null;
+    $("#player-box").innerHTML = "";
+    $("#player").hidden = true;
+  }
+
+  $("#player-close").onclick = closePlayer;
+  $("#player-back").onclick = async () => {
+    if (!ytCurrent) return closePlayer();
+    const body = { videoId: ytCurrent.videoId, time: currentYtTime(), host: ytCurrent.host };
+    closePlayer();
+    try {
+      await api("/api/yt/to-pc", { method: "POST", body: JSON.stringify(body) });
+      toast("Sigue en el PC");
+    } catch (e) { toast(e.message, true); }
+  };
 
   // ------------------------------------------------------------ hosts
   async function refreshHosts() {

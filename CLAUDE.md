@@ -38,6 +38,10 @@ Comunicar en español. Ivan es ingeniero de redes.
   `requirements.txt` (hilo `maintenance`), busca commits nuevos en GitHub cada 15 min e instala
   dependencias nuevas al arrancar. La interfaz (`web/`) y `config.json` se sirven en caliente: basta
   con escribir los archivos en el PC y recargar la tableta.
+- **YouTube PC ↔ tableta:** `chrome-extension/` (MV3, cargada descomprimida en Chrome) informa cada
+  segundo del vídeo de cada pestaña a `/api/yt/ext` (solo localhost) y ejecuta pausa/salto. Botón
+  `yt_to_tablet` (Multimedia) → la tableta abre el reproductor de YouTube en ese segundo; "Devolver al
+  PC" → `/api/yt/to-pc` reanuda en la pestaña o abre `watch?v=…&t=…s`.
 - **Firewall:** el instalador borra las reglas de BLOQUEO de entrada para python/pythonw (Windows
   las crea si se cancela su aviso) y crea reglas TCP 8765 y UDP 8766 para redes privadas.
 - Agente sin ventana: acceso directo en la carpeta Inicio → `.venv\Scripts\pythonw.exe deckpad.py`.

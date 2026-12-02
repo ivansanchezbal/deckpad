@@ -1,0 +1,13 @@
+DeckPad · YouTube — extensión de Chrome
+=======================================
+
+Sirve para el botón "Pasar a la tableta" de DeckPad: el PC sabe qué vídeo de YouTube estás
+viendo y en qué segundo va, lo pausa y la tableta lo sigue reproduciendo.
+
+Instalación (una sola vez):
+  1. En Chrome, escribe en la barra de direcciones:  chrome://extensions
+  2. Activa "Modo de desarrollador" (arriba a la derecha).
+  3. Pulsa "Cargar descomprimida" y elige ESTA carpeta (Documentos\DeckPad\chrome-extension).
+  4. Recarga las pestañas de YouTube que ya tuvieras abiertas.
+
+Solo habla con el agente DeckPad de este mismo PC (127.0.0.1:8765); no envía nada a internet.
