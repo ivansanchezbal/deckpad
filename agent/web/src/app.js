@@ -267,10 +267,29 @@
     if (document.fullscreenElement) document.exitFullscreen();
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
   };
+  const bridge = () => window.DeckPadAndroid && typeof window.DeckPadAndroid.openSettings !== "undefined";
   $("#btn-settings").onclick = () => {
-    if (window.DeckPadAndroid) window.DeckPadAndroid.openSettings();
-    else showLogin();
+    if (bridge()) {
+      try { window.DeckPadAndroid.openSettings(); return; } catch (e) { /* menú web de reserva */ }
+    }
+    $("#settings").hidden = false;
   };
+  $("#set-close").onclick = () => { $("#settings").hidden = true; };
+  $("#set-reload").onclick = () => { location.reload(true); };
+  $("#set-pin").onclick = () => {
+    $("#settings").hidden = true;
+    localStorage.removeItem("deckpad_token");
+    TOKEN = "";
+    showLogin();
+  };
+  // Diagnóstico: el PC registra qué navegador usa la tableta y si detecta la app
+  function reportClient() {
+    try {
+      api("/api/client-info", { method: "POST", body: JSON.stringify({
+        ua: navigator.userAgent, bridge: typeof window.DeckPadAndroid,
+        bridge_ok: !!bridge(), w: window.innerWidth, h: window.innerHeight }) }).catch(() => {});
+    } catch (e) { /* sin importancia */ }
+  }
   if (window.DeckPadAndroid) $("#btn-full").hidden = true;
 
   // ------------------------------------------------------------ arranque
@@ -288,6 +307,7 @@
     renderGrid();
     renderWidgets();
     window.__deckpadBooted = true;
+    reportClient();
   }
   setInterval(refreshHosts, 10000);
   // recarga la config si vuelves a la app (p.ej. tras editar config.json)

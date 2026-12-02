@@ -220,6 +220,13 @@ def ping(watch: str | None = None):
     return {"ok": True, "name": CFG.get("name"), "online": online}
 
 
+@app.post("/api/client-info", dependencies=[Depends(auth)])
+def client_info(body: dict, request: Request):
+    """La tableta informa de su navegador (diagnóstico); queda en deckpad.log."""
+    print(f"  Tableta {request.client.host}: {json.dumps(body, ensure_ascii=False)[:400]}")
+    return {"ok": True}
+
+
 @app.get("/api/health", dependencies=[Depends(auth)])
 def health():
     return {"ok": True, "name": CFG.get("name"), "os": platform.system(), "version": VERSION}
