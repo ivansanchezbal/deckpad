@@ -41,6 +41,21 @@
             ]
           },
           {
+            "id": "youtube",
+            "label": "YouTube",
+            "icon": "https://www.google.com/s2/favicons?domain=youtube.com&sz=128",
+            "color": "#ffffff",
+            "host": "pc",
+            "real_icon": false,
+            "action": {
+              "type": "app",
+              "path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+              "args": [
+                "https://www.youtube.com"
+              ]
+            }
+          },
+          {
             "id": "claude",
             "label": "Claude",
             "icon": "✳️",
@@ -88,35 +103,6 @@
               "path": "explorer.exe",
               "args": []
             }
-          },
-          {
-            "id": "battlenet",
-            "label": "Battle.net",
-            "icon": "🎮",
-            "color": "#148eff",
-            "host": "pc",
-            "action": {
-              "type": "app",
-              "path": "C:\\Program Files (x86)\\Battle.net\\Battle.net Launcher.exe"
-            },
-            "icon_exe": [
-              "C:\\Program Files (x86)\\Battle.net\\Battle.net.exe",
-              "C:\\Program Files (x86)\\Battle.net\\Battle.net Launcher.exe"
-            ]
-          },
-          {
-            "id": "steam",
-            "label": "Steam",
-            "icon": "🕹️",
-            "color": "#1b2838",
-            "host": "pc",
-            "action": {
-              "type": "url",
-              "url": "steam://open/main"
-            },
-            "icon_exe": [
-              "C:\\Program Files (x86)\\Steam\\steam.exe"
-            ]
           },
           {
             "id": "taskmgr",

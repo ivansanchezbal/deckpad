@@ -63,7 +63,7 @@ header { display: flex; align-items: center; justify-content: center; position: 
   transition: transform .12s ease, filter .12s ease; }
 /* icono original del programa: sobre una «baldosa» blanca, como las apps de iOS */
 .ico.real { background: #fff; box-shadow: 0 8px 22px rgba(60, 60, 90, .14); }
-.ico.real img { width: 68%; height: 68%; object-fit: contain; }
+.ico img { width: 68%; height: 68%; object-fit: contain; }
 .key:active .ico, .key.pressed .ico { transform: scale(.92); filter: brightness(.92); }
 .lbl { font-size: 15px; font-weight: 500; text-align: center; max-width: 140px; }
 .key.offline { opacity: .4; }
