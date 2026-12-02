@@ -23,6 +23,9 @@ Comunicar en español. Ivan es ingeniero de redes.
   tiene símbolos como ⚙ o ⛶; usar SVG para los iconos de la interfaz.
 
 ## Ideas pendientes (propuestas a Ivan)
+- **Grabador de Teams (pendiente, pedido por Ivan):** PC del trabajo (es administrador; la transcripción de
+  Teams no está disponible). Grabar audio del sistema (loopback) + micro por separado, transcribir en
+  local con faster-whisper ("Yo:" / "Ellos:") y guardar .txt. Interfaz: ventanita Grabar/Parar.
 - Silenciar el micro de Teams y Discord, volumen por app, tecla "modo trabajo" que abra varias apps.
 - Widget de ping/latencia a equipos de red, el tiempo en Madrid, Spotify.
 - Perfiles automáticos según la app activa; Home Assistant y Wake-on-LAN con la Raspberry Pi.
@@ -42,6 +45,13 @@ Comunicar en español. Ivan es ingeniero de redes.
   segundo del vídeo de cada pestaña a `/api/yt/ext` (solo localhost) y ejecuta pausa/salto. Botón
   `yt_to_tablet` (Multimedia) → la tableta abre el reproductor de YouTube en ese segundo; "Devolver al
   PC" → `/api/yt/to-pc` reanuda en la pestaña o abre `watch?v=…&t=…s`.
+- **Spotify (pestaña Música, `type: "spotify"`):** `agent/spotify.py`, Web API con PKCE. Conexión una vez en
+  `http://127.0.0.1:8765/spotify` (solo desde el PC) con el Client ID de la app de Ivan en
+  developer.spotify.com (redirect `http://127.0.0.1:8765/spotify/callback`); el refresh token va a
+  `config.json` → `spotify`. Los altavoces (Alexa) salen de `/me/player/devices`; hace falta Premium.
+- **Silenciar micro (`mic_mute`):** silencia el micrófono por defecto de Windows con pycaw (afecta a
+  todas las apps, incluida la voz de Claude). Iconos sin programa: `"icon": "svg:<nombre>"` (ver GLYPHS
+  en `app.js`); cada página puede tener sus propios `widgets`.
 - **Firewall:** el instalador borra las reglas de BLOQUEO de entrada para python/pythonw (Windows
   las crea si se cancela su aviso) y crea reglas TCP 8765 y UDP 8766 para redes privadas.
 - Agente sin ventana: acceso directo en la carpeta Inicio → `.venv\Scripts\pythonw.exe deckpad.py`.

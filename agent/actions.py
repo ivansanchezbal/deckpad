@@ -87,6 +87,35 @@ def _wol(mac: str, broadcast: str = "255.255.255.255", port: int = 9) -> None:
         s.sendto(packet, (broadcast, port))
 
 
+# ---------------------------------------------------------------- micrófono (Windows)
+def _mic_volume():
+    """Interfaz IAudioEndpointVolume del micrófono por defecto (pycaw)."""
+    if not IS_WINDOWS:
+        raise ActionError("Silenciar el micro solo está disponible en Windows")
+    import comtypes
+    from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+    comtypes.CoInitialize()  # cada hilo del servidor necesita COM inicializado
+    mic = AudioUtilities.GetMicrophone()
+    if mic is None:
+        raise ActionError("No encuentro ningún micrófono")
+    if hasattr(mic, "EndpointVolume"):  # pycaw moderno
+        return mic.EndpointVolume
+    from ctypes import POINTER, cast
+    iface = mic.Activate(IAudioEndpointVolume._iid_, comtypes.CLSCTX_ALL, None)
+    return cast(iface, POINTER(IAudioEndpointVolume))
+
+
+def mic_muted() -> bool:
+    return bool(_mic_volume().GetMute())
+
+
+def mic_toggle() -> bool:
+    vol = _mic_volume()
+    new = not bool(vol.GetMute())
+    vol.SetMute(new, None)
+    return new
+
+
 # ---------------------------------------------------------------- dispatcher
 def run_action(action: dict, settings: dict | None = None) -> dict:
     settings = settings or {}
@@ -127,6 +156,10 @@ def run_action(action: dict, settings: dict | None = None) -> dict:
     if kind == "media":
         _press([_vk(action["key"])])
         return {"ok": True}
+
+    if kind == "mic_mute":
+        muted = mic_toggle()
+        return {"ok": True, "muted": muted, "output": "Micrófono silenciado" if muted else "Micrófono activado"}
 
     if kind == "wol":
         _wol(action["mac"], action.get("broadcast", "255.255.255.255"))

@@ -58,7 +58,7 @@
           {
             "id": "claude",
             "label": "Claude",
-            "icon": "✳️",
+            "icon": "svg:spark",
             "color": "#d97757",
             "host": "pc",
             "action": {
@@ -73,8 +73,8 @@
           {
             "id": "terminal",
             "label": "Terminal",
-            "icon": "⌨️",
-            "color": "#3a3a3c",
+            "icon": "svg:terminal",
+            "color": "#1c1c1e",
             "host": "pc",
             "action": {
               "type": "app",
@@ -116,7 +116,7 @@
           {
             "id": "yt_to_tablet",
             "label": "Pasar a la tableta",
-            "icon": "📲",
+            "icon": "svg:tablet",
             "color": "#ff3b30",
             "host": "pc",
             "real_icon": false,
@@ -127,8 +127,9 @@
           {
             "id": "prev",
             "label": "Anterior",
-            "icon": "⏮️",
+            "icon": "svg:prev",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "media",
               "key": "prev"
@@ -137,9 +138,10 @@
           {
             "id": "playpause",
             "label": "Play/Pausa",
-            "icon": "⏯️",
-            "color": "#38a169",
+            "icon": "svg:play",
+            "color": "#34c759",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "media",
               "key": "play_pause"
@@ -148,8 +150,9 @@
           {
             "id": "next",
             "label": "Siguiente",
-            "icon": "⏭️",
+            "icon": "svg:next",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "media",
               "key": "next"
@@ -158,8 +161,9 @@
           {
             "id": "voldown",
             "label": "Vol −",
-            "icon": "🔉",
+            "icon": "svg:voldown",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "media",
               "key": "vol_down"
@@ -168,8 +172,9 @@
           {
             "id": "volup",
             "label": "Vol +",
-            "icon": "🔊",
+            "icon": "svg:volup",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "media",
               "key": "vol_up"
@@ -178,9 +183,10 @@
           {
             "id": "mute",
             "label": "Silencio",
-            "icon": "🔇",
-            "color": "#c53030",
+            "icon": "svg:mute",
+            "color": "#ff3b30",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "media",
               "key": "mute"
@@ -189,24 +195,48 @@
           {
             "id": "micmute",
             "label": "Mic Teams",
-            "icon": "🎙️",
-            "color": "#5a4fcf",
+            "icon": "svg:mic",
+            "color": "#5856d6",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "hotkey",
               "keys": "ctrl+shift+m"
             }
           },
           {
+            "id": "mic_pc",
+            "label": "Silenciar micro",
+            "icon": "svg:mic",
+            "color": "#ff9f0a",
+            "host": "pc",
+            "real_icon": false,
+            "action": {
+              "type": "mic_mute"
+            }
+          },
+          {
             "id": "lock",
             "label": "Bloquear",
-            "icon": "🔒",
-            "color": "#2d3748",
+            "icon": "svg:lock",
             "host": "pc",
+            "real_icon": false,
             "action": {
               "type": "hotkey",
               "keys": "win+l"
             }
+          }
+        ]
+      },
+      {
+        "name": "Música",
+        "type": "spotify",
+        "buttons": [],
+        "widgets": [
+          {
+            "type": "spotify",
+            "host": "pc",
+            "size": "big"
           }
         ]
       },
@@ -245,7 +275,7 @@
           {
             "id": "games_gog",
             "label": "GOG Galaxy",
-            "icon": "🌌",
+            "icon": "svg:play",
             "color": "#86328a",
             "host": "pc",
             "action": {

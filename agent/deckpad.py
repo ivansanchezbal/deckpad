@@ -59,6 +59,7 @@ if sys.stdout is None or sys.stderr is None:  # pythonw (autoarranque sin ventan
 import actions  # noqa: E402
 import claude_usage  # noqa: E402
 import icons  # noqa: E402
+import spotify  # noqa: E402
 
 _ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 CONFIG_PATH = Path(_ARGS[0]).resolve() if _ARGS else BASE / "config.json"
@@ -159,7 +160,19 @@ def system_info() -> dict:
             "temp": temp, "uptime_h": round((now - psutil.boot_time()) / 3600, 1)}
 
 
+SP = spotify.Spotify(lambda: cfg(), lambda k, v: save_config_key(k, v))
+
+
+def mic_state(force: bool = False) -> dict:
+    try:
+        return {"ok": True, "muted": actions.mic_muted()}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e)}
+
+
 SOURCES = {
+    "spotify": lambda force: SP.state(force),
+    "mic": mic_state,
     "system": lambda force: system_info(),
     "claude_plan": claude_usage.plan_usage,
     "claude_code": claude_usage.code_today,
@@ -352,6 +365,11 @@ def yt_to_pc(body: dict):
 def exec_local(action: dict) -> dict:
     if str(action.get("type", "")).startswith("yt_"):
         return yt_action(action)
+    if action.get("type") == "spotify":
+        try:
+            return SP.command(action["action"], action.get("value"))
+        except spotify.SpotifyError as e:
+            raise HTTPException(400, str(e)) from e
     try:
         return actions.run_action(action, CFG)
     except actions.ActionError as e:
@@ -421,6 +439,77 @@ ol{{text-align:left;display:inline-block;color:#c9d1d9;line-height:1.7}}</style>
 <li>Solo hace falta una vez; la tableta lo recuerda.</li></ol>
 <details style="margin-top:20px;color:#8b949e"><summary>¿Tu tableta lee QR? Escanea este código</summary>
 <div class="qr" style="margin-top:14px">{svg}</div><p><code>{url}</code></p></details><p style="color:#8b949e">La tableta y este equipo tienen que estar en la misma red.</p></div></body></html>"""
+
+
+# ------------------------------------------------------------------ Spotify
+@app.post("/api/spotify", dependencies=[Depends(auth)])
+def spotify_cmd(body: dict):
+    """Controles de Spotify desde la tableta: play/pause/toggle/next/prev/volume/vol_up/vol_down/transfer."""
+    action = {"type": "spotify", "action": body.get("action"), "value": body.get("value")}
+    host = body.get("host")
+    return exec_local(action) if is_local(host) else remote(host, "POST", "/api/exec", action)
+
+
+def _page(title: str, body: str) -> HTMLResponse:
+    return HTMLResponse(f"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>{title}</title>
+<style>body{{font-family:-apple-system,"Segoe UI",Roboto,sans-serif;background:#f5f5f7;color:#1c1c1e;
+max-width:720px;margin:40px auto;padding:0 20px;line-height:1.55}}
+.card{{background:#fff;border-radius:18px;padding:24px 28px;box-shadow:0 8px 30px rgba(0,0,0,.06);margin-bottom:18px}}
+code{{background:#f0f0f3;padding:2px 6px;border-radius:6px}} input{{width:100%;padding:12px;font-size:16px;border:1px solid #ddd;
+border-radius:10px;box-sizing:border-box}} button{{margin-top:14px;padding:12px 20px;font-size:16px;font-weight:600;border:0;
+border-radius:12px;background:#1ed760;color:#000;cursor:pointer}} .ok{{color:#118a3c;font-weight:600}} .err{{color:#c93400}}
+ol li{{margin-bottom:6px}}</style></head><body><h1>{title}</h1>{body}</body></html>""")
+
+
+@app.get("/spotify", response_class=HTMLResponse)
+def spotify_setup(request: Request):
+    _local_only(request)
+    port = int(CFG.get("port", 8765))
+    redirect = SP.redirect_uri(port)
+    status = ('<p class="ok">✔ Spotify está conectado. La pestaña Música de la tableta ya funciona.</p>'
+              if SP.configured() else '<p>Todavía no está conectado.</p>')
+    cid = SP.conf.get("client_id", "")
+    return _page("DeckPad · Spotify", f"""
+<div class="card">{status}</div>
+<div class="card"><h3>1. Crea tu app de Spotify (una vez)</h3><ol>
+<li>Entra en <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a>
+con tu cuenta de Spotify (Premium) y acepta las condiciones si te las pide.</li>
+<li>Pulsa <b>Create app</b>. Nombre: <code>DeckPad</code>. Descripción: lo que quieras.</li>
+<li>En <b>Redirect URIs</b> pega exactamente: <code>{redirect}</code> y pulsa <b>Add</b>.</li>
+<li>En <b>Which API/SDKs are you planning to use?</b> marca <b>Web API</b>, acepta y <b>Save</b>.</li>
+<li>Copia el <b>Client ID</b> que aparece en la app.</li></ol></div>
+<div class="card"><h3>2. Conecta DeckPad</h3>
+<form method="post" action="/spotify/start"><label>Client ID</label>
+<input name="client_id" value="{cid}" placeholder="pega aquí el Client ID" required>
+<button type="submit">Conectar con Spotify</button></form>
+<p style="color:#8e8e93;font-size:14px">Se abrirá Spotify para que autorices a DeckPad. No hace falta ningún «Client secret».</p></div>""")
+
+
+@app.post("/spotify/start")
+async def spotify_start(request: Request):
+    _local_only(request)
+    from urllib.parse import parse_qs
+    form = parse_qs((await request.body()).decode())
+    client_id = (form.get("client_id") or [""])[0].strip()
+    if not client_id:
+        raise HTTPException(400, "Falta el Client ID")
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(SP.auth_url(client_id, int(CFG.get("port", 8765))), status_code=303)
+
+
+@app.get("/spotify/callback", response_class=HTMLResponse)
+def spotify_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    _local_only(request)
+    if error:
+        return _page("DeckPad · Spotify", f'<div class="card err">Spotify no ha dado permiso: {error}. '
+                                          f'<a href="/spotify">Volver</a></div>')
+    try:
+        SP.finish_auth(code, state, int(CFG.get("port", 8765)))
+    except spotify.SpotifyError as e:
+        return _page("DeckPad · Spotify", f'<div class="card err">{e} <a href="/spotify">Volver</a></div>')
+    print("  Spotify conectado")
+    return _page("DeckPad · Spotify", '<div class="card"><p class="ok">✔ ¡Conectado!</p>'
+                                      '<p>Ya puedes cerrar esta pestaña. En la tableta, abre la pestaña <b>Música</b>.</p></div>')
 
 
 # ------------------------------------------------------------------ iconos originales

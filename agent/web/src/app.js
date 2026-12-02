@@ -93,7 +93,7 @@
     tabs.hidden = false;
     pages.forEach((p, i) => {
       const b = el("button", i === page ? "active" : "", esc(p.name));
-      b.onclick = () => { page = i; localStorage.setItem("deckpad_page", i); renderTabs(); renderGrid(); };
+      b.onclick = () => { page = i; localStorage.setItem("deckpad_page", i); renderTabs(); renderGrid(); renderWidgets(); };
       tabs.appendChild(b);
     });
   }
@@ -102,8 +102,32 @@
     return !b.host || b.host === "local" ? DECK.name : b.host;
   }
 
+  // Iconos de línea (SVG) para botones sin programa: todos sobre la misma baldosa blanca
+  const GLYPHS = {
+    prev: '<path d="M19 20 9 12l10-8v16zM5 19V5"/>',
+    play: '<path d="M6 4v16l14-8z"/>',
+    pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z"/>',
+    next: '<path d="M5 4l10 8-10 8V4zM19 5v14"/>',
+    voldown: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>',
+    volup: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+    mute: '<path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>',
+    mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+    micoff: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M3 3l18 18"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    tablet: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01M9 7l3 3 3-3M12 10V4"/>',
+    speaker: '<rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/>',
+    terminal: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3M12 15h6"/>',
+    spark: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>',
+  };
+  function glyph(name, color, size) {
+    return `<svg viewBox="0 0 24 24" width="${size || 52}%" height="${size || 52}%" fill="none" stroke="${color || "#1c1c1e"}" ` +
+      `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[name] || ""}</svg>`;
+  }
+
   function renderGrid() {
     const grid = $("#grid");
+    const pg = DECK.deck.pages[page] || {};
+    if (pg.type === "spotify") return renderSpotifyGrid(grid);
     const cols = DECK.deck.columns || 5;
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     grid.style.setProperty("--cols", cols);
@@ -114,9 +138,14 @@
       const k = el("button", "key");
       k.style.width = `${100 / cols}%`;   // solo cuenta sin CSS Grid
       const ico = el("span", "ico");
-      if (b.color) { ico.style.setProperty("--c", b.color); ico.style.backgroundColor = b.color; }
-      ico.innerHTML = b.icon && /^(https?:|\/|data:)/.test(b.icon)
-        ? `<img src="${esc(b.icon)}" alt="">` : esc(b.icon || "▪");
+      if (b.icon && b.icon.indexOf("svg:") === 0) {          // icono de línea en baldosa blanca
+        ico.className = "ico real";
+        ico.innerHTML = glyph(b.icon.slice(4), b.color);
+      } else {
+        if (b.color) { ico.style.setProperty("--c", b.color); ico.style.backgroundColor = b.color; }
+        ico.innerHTML = b.icon && /^(https?:|\/|data:)/.test(b.icon)
+          ? `<img src="${esc(b.icon)}" alt="">` : esc(b.icon || "▪");
+      }
       // Icono original del programa: se pide al PC y, si llega, sustituye al emoji
       if (b.real_icon !== false) {
         const img = new Image();
@@ -134,6 +163,7 @@
       k.dataset.host = hostOf(b);
       k.onclick = () => press(b, k);
       grid.appendChild(k);
+      if (b.action && b.action.type === "mic_mute") micKey(b, k);
     }
     applyHostState();
   }
@@ -147,12 +177,105 @@
       void k.offsetWidth;
       k.classList.add(r.ok === false ? "fail" : "ok");
       if (r.yt) openPlayer(r.yt, hostOf(b));
+      if (typeof r.muted === "boolean") setMicKey(k, b, r.muted);
       if (r.output) toast(r.output.slice(0, 200), r.ok === false);
     } catch (e) {
       void k.offsetWidth;
       k.classList.add("fail");
       toast(e.message, true);
     }
+  }
+
+  // ------------------------------------------------------------ micrófono del PC
+  function setMicKey(k, b, muted) {
+    k.classList.toggle("active", muted);
+    const ico = k.querySelector(".ico");
+    ico.innerHTML = glyph(muted ? "micoff" : "mic", muted ? "#fff" : (b.color || "#1c1c1e"));
+    k.querySelector(".lbl").textContent = muted ? "Micro silenciado" : (b.label || "Silenciar micro");
+  }
+  async function micKey(b, k) {
+    try {
+      const d = await api(dataUrl("mic", hostOf(b) === DECK.name ? null : hostOf(b)));
+      if (d.ok) setMicKey(k, b, d.muted);
+    } catch (e) { /* sin estado: el botón funciona igual */ }
+  }
+
+  // ------------------------------------------------------------ Spotify (pestaña Música)
+  let SPOT = null;          // último estado recibido
+  const spHost = () => {
+    const w = ((DECK.deck.pages[page] || {}).widgets || []).filter((x) => x.type === "spotify")[0];
+    return w && w.host && w.host !== DECK.name ? w.host : null;
+  };
+  async function spCmd(action, value) {
+    try {
+      await api("/api/spotify", { method: "POST", body: JSON.stringify({ action, value, host: spHost() }) });
+      setTimeout(refreshSpotify, 400);
+    } catch (e) { toast(e.message, true); }
+  }
+  function renderSpotifyGrid(grid) {
+    grid.innerHTML = "";
+    const cols = DECK.deck.columns || 5;
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    if (!SPOT) { grid.appendChild(el("div", "sp-msg", "Cargando Spotify…")); return; }
+    if (!SPOT.configured) {
+      grid.appendChild(el("div", "sp-msg", "Spotify no está conectado. En el PC abre <b>http://127.0.0.1:8765/spotify</b> y sigue los pasos."));
+      return;
+    }
+    const devs = SPOT.devices || [];
+    if (!devs.length) {
+      grid.appendChild(el("div", "sp-msg", "No veo ningún altavoz. Pon música en Spotify o di «Alexa, pon Spotify» y aparecerán aquí."));
+      return;
+    }
+    for (const d of devs) {
+      const k = el("button", "key" + (d.active ? " sp-on" : ""));
+      k.style.width = `${100 / cols}%`;
+      const ico = el("span", "ico real", glyph("speaker", d.active ? "#1ed760" : "#1c1c1e"));
+      k.appendChild(ico);
+      k.appendChild(el("span", "lbl", esc(d.name)));
+      k.onclick = () => { if (navigator.vibrate) navigator.vibrate(15); spCmd("transfer", d.id); };
+      grid.appendChild(k);
+    }
+  }
+  async function refreshSpotify() {
+    const pg = DECK.deck.pages[page] || {};
+    try {
+      SPOT = await api(dataUrl("spotify", spHost()));
+    } catch (e) { SPOT = { ok: false, configured: true, error: e.message }; }
+    if (pg.type === "spotify") renderSpotifyGrid($("#grid"));
+    const card = $("#sp-card");
+    if (card) paintSpotify(card);
+  }
+  const mmss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2); };
+  function paintSpotify(card) {
+    const d = SPOT;
+    if (!d) { card.innerHTML = `${head("Spotify")}<div class="sub">Cargando…</div>`; return; }
+    if (!d.configured) { card.innerHTML = `${head("Spotify")}<div class="sub">Conecta Spotify en el PC: http://127.0.0.1:8765/spotify</div>`; return; }
+    if (!d.ok) { card.innerHTML = `${head("Spotify")}<div class="err">${esc(d.error)}</div>`; return; }
+    const vol = d.device && d.device.volume != null ? d.device.volume : null;
+    const prog = d.duration_ms ? d.progress_ms + (d.playing ? Date.now() - d.at * 1000 : 0) : 0;
+    const pct = d.duration_ms ? Math.min(100, (prog / d.duration_ms) * 100) : 0;
+    card.className = "widget wide sp" + (card.dataset.big ? " big" : "");
+    card.innerHTML = `
+      <div class="sp-art">${d.art ? `<img src="${esc(d.art)}" alt="">` : glyph("speaker", "#fff", 50)}</div>
+      <div class="sp-info">
+        <div class="w-head" style="margin-bottom:4px">Spotify ${d.device ? `<span class="pill dev">● ${esc(d.device.name)}</span>` : ""}</div>
+        <div class="sp-title">${esc(d.title || "Nada sonando")}</div>
+        <div class="sp-artist">${esc([d.artist, d.album].filter(Boolean).join(" · "))}</div>
+        ${d.duration_ms ? `<div class="sp-prog"><span>${mmss(prog)}</span><div class="bar"><i style="width:${pct}%;background:#1c1c1e"></i></div><span>${mmss(d.duration_ms)}</span></div>` : ""}
+      </div>
+      <div class="sp-ctrl">
+        <button class="c" data-a="prev">${glyph("prev", null, 46)}</button>
+        <button class="c big" data-a="toggle">${glyph(d.playing ? "pause" : "play", "#fff", 46)}</button>
+        <button class="c" data-a="next">${glyph("next", null, 46)}</button>
+      </div>
+      <div class="sp-vol">
+        <button class="c sm" data-a="vol_down">${glyph("voldown", null, 50)}</button>
+        <div class="vol"><div class="bar"><i style="width:${vol || 0}%;background:#1c1c1e"></i></div><span>${vol == null ? "–" : vol + " %"}</span></div>
+        <button class="c sm" data-a="vol_up">${glyph("volup", null, 50)}</button>
+      </div>`;
+    Array.prototype.forEach.call(card.querySelectorAll("[data-a]"), (btn) => {
+      btn.onclick = () => { if (navigator.vibrate) navigator.vibrate(15); spCmd(btn.getAttribute("data-a")); };
+    });
   }
 
   // ------------------------------------------------------------ YouTube: reproductor de la tableta
@@ -282,6 +405,15 @@
         box.innerHTML = `${head("✳ Plan Claude", d.stale ? "sin actualizar" : plan, d.stale)}<div class="duo">${bars}</div>`;
       },
     },
+    spotify: {
+      every: 3000,
+      wide: true,
+      async render(w, box) {
+        box.id = "sp-card";
+        if (w.size === "big") box.dataset.big = "1";
+        await refreshSpotify();
+      },
+    },
     claude_code: {
       every: 60000,
       async render(w, box) {
@@ -306,7 +438,8 @@
     timers.length = 0;
     const box = $("#widgets");
     box.innerHTML = "";
-    for (const w of DECK.deck.widgets || []) {
+    const pg = DECK.deck.pages[page] || {};
+    for (const w of pg.widgets || DECK.deck.widgets || []) {
       const def = WIDGETS[w.type];
       if (!def) continue;
       const card = el("div", "widget" + (def.wide ? " wide" : ""));
