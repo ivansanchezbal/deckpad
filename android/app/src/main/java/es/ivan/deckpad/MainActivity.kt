@@ -77,6 +77,7 @@ class MainActivity : Activity() {
             }
         }
         setContentView(web)
+        web.clearCache(true)   // la interfaz vive en el PC: nunca usar una copia vieja guardada
         immersive()
 
         if (Prefs.url(this) == null) discover() else {
@@ -260,7 +261,7 @@ class MainActivity : Activity() {
                     1 -> askUrl()
                     2 -> { Prefs.resetSkips(this); checkSetup() }
                     3 -> { Updater.maybeCheck(this, force = true); toast("Buscando actualizaciones…") }
-                    else -> load()
+                    else -> { web.clearCache(true); load() }
                 }
             }
             .setOnCancelListener { dialogOpen = false }

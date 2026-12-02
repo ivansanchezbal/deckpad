@@ -147,6 +147,15 @@ SOURCES = {
 app = FastAPI(title="DeckPad", version=VERSION)
 
 
+@app.middleware("http")
+async def no_cache_ui(request, call_next):
+    """La interfaz (HTML/CSS/JS) siempre se revalida: si cambia en el PC, la tableta la ve al recargar."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 _fails: dict[str, list[float]] = {}
 
 
