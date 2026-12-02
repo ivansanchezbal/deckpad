@@ -1007,7 +1007,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   function renderGrid() {
     var grid = $("#grid");
     var pg = DECK.deck.pages[page] || {};
-    if (pg.type === "spotify") return renderSpotifyGrid(grid);
+    if (pg.type === "spotify") return renderSpotifyGrid(grid, true);
     var cols = DECK.deck.columns || 5;
     grid.style.gridTemplateColumns = "repeat(".concat(cols, ", minmax(0, 1fr))");
     grid.style.setProperty("--cols", cols);
@@ -1151,7 +1151,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   }
   var SPOT = null;
   var spHost = function spHost() {
-    var w = ((DECK.deck.pages[page] || {}).widgets || []).filter(function (x) {
+    var pg = DECK.deck.pages[page] || {};
+    var w = (pg.widgets || DECK.deck.widgets || []).filter(function (x) {
       return x.type === "spotify";
     })[0];
     return w && w.host && w.host !== DECK.name ? w.host : null;
@@ -1190,35 +1191,63 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     }));
     return _spCmd.apply(this, arguments);
   }
-  function renderSpotifyGrid(grid) {
-    grid.innerHTML = "";
+  var spGridSig = "";
+  function knownSpeakers(devs) {
+    var known = {};
+    try {
+      known = JSON.parse(localStorage.getItem("deckpad_speakers") || "{}");
+    } catch (e) {
+      known = {};
+    }
+    devs.forEach(function (d) {
+      known[d.name] = d.id;
+    });
+    try {
+      localStorage.setItem("deckpad_speakers", JSON.stringify(known));
+    } catch (e) {}
+    return Object.keys(known).sort(function (x, y) {
+      return x.localeCompare(y, "es");
+    }).map(function (name) {
+      var live = devs.filter(function (d) {
+        return d.name === name;
+      })[0];
+      return {
+        name: name,
+        id: live ? live.id : known[name],
+        active: !!(live && live.active),
+        present: !!live
+      };
+    });
+  }
+  function renderSpotifyGrid(grid, force) {
     var cols = DECK.deck.columns || 5;
+    var msg = null;
+    if (!SPOT) msg = "Cargando Spotify…";else if (!SPOT.configured) msg = "Spotify no está conectado. En el PC abre <b>http://127.0.0.1:8765/spotify</b> y sigue los pasos.";
+    var list = msg ? [] : knownSpeakers(SPOT.devices || []);
+    if (!msg && !list.length) msg = "No veo ningún altavoz. Pon música en Spotify o di «Alexa, pon Spotify» y aparecerán aquí.";
+    var sig = msg || list.map(function (d) {
+      return d.name + (d.active ? "*" : "") + (d.present ? "" : "~");
+    }).join("|");
+    if (!force && sig === spGridSig && grid.childNodes.length) return;
+    spGridSig = sig;
+    grid.innerHTML = "";
     grid.style.gridTemplateColumns = "repeat(".concat(cols, ", minmax(0, 1fr))");
-    if (!SPOT) {
-      grid.appendChild(el("div", "sp-msg", "Cargando Spotify…"));
+    if (msg) {
+      grid.appendChild(el("div", "sp-msg", msg));
       return;
     }
-    if (!SPOT.configured) {
-      grid.appendChild(el("div", "sp-msg", "Spotify no está conectado. En el PC abre <b>http://127.0.0.1:8765/spotify</b> y sigue los pasos."));
-      return;
-    }
-    var devs = SPOT.devices || [];
-    if (!devs.length) {
-      grid.appendChild(el("div", "sp-msg", "No veo ningún altavoz. Pon música en Spotify o di «Alexa, pon Spotify» y aparecerán aquí."));
-      return;
-    }
-    var _iterator2 = _createForOfIteratorHelper(devs),
+    var _iterator2 = _createForOfIteratorHelper(list),
       _step2;
     try {
       var _loop2 = function _loop2() {
         var d = _step2.value;
-        var k = el("button", "key" + (d.active ? " sp-on" : ""));
+        var k = el("button", "key" + (d.active ? " sp-on" : "") + (d.present ? "" : " sp-away"));
         k.style.width = "".concat(100 / cols, "%");
-        var ico = el("span", "ico real", glyph("speaker", d.active ? "#1ed760" : "#1c1c1e"));
-        k.appendChild(ico);
+        k.appendChild(el("span", "ico real", glyph("speaker", d.active ? "#1ed760" : "#1c1c1e")));
         k.appendChild(el("span", "lbl", esc(d.name)));
         k.onclick = function () {
           if (navigator.vibrate) navigator.vibrate(15);
+          if (!d.present) return toast("".concat(d.name, " no est\xE1 disponible ahora: di \xABAlexa, pon Spotify\xBB en esa habitaci\xF3n"), true);
           spCmd("transfer", d.id);
         };
         grid.appendChild(k);
@@ -1289,7 +1318,18 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     var vol = d.device && d.device.volume != null ? d.device.volume : null;
     var prog = d.duration_ms ? d.progress_ms + (d.playing ? Date.now() - d.at * 1000 : 0) : 0;
     var pct = d.duration_ms ? Math.min(100, prog / d.duration_ms * 100) : 0;
-    card.className = "widget wide sp" + (card.dataset.big ? " big" : "");
+    var mini = card.dataset.size === "mini";
+    card.className = "widget sp " + (card.dataset.size || "") + (mini ? "" : " wide");
+    if (mini) {
+      card.innerHTML = "\n        <div class=\"sp-art\">".concat(d.art ? "<img src=\"".concat(esc(d.art), "\" alt=\"\">") : glyph("speaker", "#fff", 50), "</div>\n        <div class=\"sp-info\">\n          <div class=\"sp-title\">").concat(esc(d.title || "Nada sonando"), "</div>\n          <div class=\"sp-artist\">").concat(esc(d.device ? d.device.name + (d.artist ? " · " + d.artist : "") : d.artist || ""), "</div>\n        </div>\n        <div class=\"sp-ctrl\">\n          <button class=\"c sm\" data-a=\"prev\">").concat(glyph("prev", null, 50), "</button>\n          <button class=\"c big\" data-a=\"toggle\">").concat(glyph(d.playing ? "pause" : "play", "#fff", 46), "</button>\n          <button class=\"c sm\" data-a=\"next\">").concat(glyph("next", null, 50), "</button>\n        </div>");
+      Array.prototype.forEach.call(card.querySelectorAll("[data-a]"), function (btn) {
+        btn.onclick = function () {
+          if (navigator.vibrate) navigator.vibrate(15);
+          spCmd(btn.getAttribute("data-a"));
+        };
+      });
+      return;
+    }
     card.innerHTML = "\n      <div class=\"sp-art\">".concat(d.art ? "<img src=\"".concat(esc(d.art), "\" alt=\"\">") : glyph("speaker", "#fff", 50), "</div>\n      <div class=\"sp-info\">\n        <div class=\"w-head\" style=\"margin-bottom:4px\">Spotify ").concat(d.device ? "<span class=\"pill dev\">\u25CF ".concat(esc(d.device.name), "</span>") : "", "</div>\n        <div class=\"sp-title\">").concat(esc(d.title || "Nada sonando"), "</div>\n        <div class=\"sp-artist\">").concat(esc([d.artist, d.album].filter(Boolean).join(" · ")), "</div>\n        ").concat(d.duration_ms ? "<div class=\"sp-prog\"><span>".concat(mmss(prog), "</span><div class=\"bar\"><i style=\"width:").concat(pct, "%;background:#1c1c1e\"></i></div><span>").concat(mmss(d.duration_ms), "</span></div>") : "", "\n      </div>\n      <div class=\"sp-ctrl\">\n        <button class=\"c\" data-a=\"prev\">").concat(glyph("prev", null, 46), "</button>\n        <button class=\"c big\" data-a=\"toggle\">").concat(glyph(d.playing ? "pause" : "play", "#fff", 46), "</button>\n        <button class=\"c\" data-a=\"next\">").concat(glyph("next", null, 46), "</button>\n      </div>\n      <div class=\"sp-vol\">\n        <button class=\"c sm\" data-a=\"vol_down\">").concat(glyph("voldown", null, 50), "</button>\n        <div class=\"vol\"><div class=\"bar\"><i style=\"width:").concat(vol || 0, "%;background:#1c1c1e\"></i></div><span>").concat(vol == null ? "–" : vol + " %", "</span></div>\n        <button class=\"c sm\" data-a=\"vol_up\">").concat(glyph("volup", null, 50), "</button>\n      </div>");
     Array.prototype.forEach.call(card.querySelectorAll("[data-a]"), function (btn) {
       btn.onclick = function () {
@@ -1569,7 +1609,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             while (1) switch (_context4.n) {
               case 0:
                 box.id = "sp-card";
-                if (w.size === "big") box.dataset.big = "1";
+                box.dataset.size = w.size || "";
                 _context4.n = 1;
                 return refreshSpotify();
               case 1:
@@ -1634,7 +1674,7 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         var w = _step3.value;
         var def = WIDGETS[w.type];
         if (!def) return 1;
-        var card = el("div", "widget" + (def.wide ? " wide" : ""));
+        var card = el("div", "widget" + (def.wide && w.size !== "mini" ? " wide" : ""));
         box.appendChild(card);
         var tick = function () {
           var _tick = _asyncToGenerator(_regenerator().m(function _callee7() {

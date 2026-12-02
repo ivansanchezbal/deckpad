@@ -103,11 +103,22 @@ header { display: flex; align-items: center; justify-content: center; position: 
 .sp.big .sp-title { font-size: 26px; }
 .sp.big .sp-artist { font-size: 16px; }
 .key.sp-on .lbl { color: #118a3c; font-weight: 600; }
+.key.sp-away { opacity: .4; }
+/* Spotify reducido (resto de pestañas, junto al panel de Claude) */
+.widget.sp.mini { flex: 2; padding: 12px 16px; }
+.sp.mini > * + * { margin-left: 14px; }
+.sp.mini .sp-art { width: 56px; height: 56px; border-radius: 10px; }
+.sp.mini .sp-title { font-size: 16px; }
+.sp.mini .sp-artist { font-size: 13px; }
+.sp.mini .c { margin: 0 4px; }
+.sp.mini .c.sm { width: 40px; height: 40px; }
+.sp.mini .c.big { width: 50px; height: 50px; }
 .sp-msg { grid-column: 1 / -1; width: 100%; padding: 18px 22px; border-radius: 18px; background: rgba(255, 255, 255, .7);
   color: #3a3a3c; font-size: 16px; }
 
 /* ---------------- panel inferior de cristal (widgets) */
-footer { flex: none; display: flex; gap: 16px; }
+footer { flex: none; display: flex; }
+footer > .widget + .widget { margin-left: 16px; }
 footer:empty { display: none; }
 .widget { flex: 1; min-width: 0; border-radius: 24px; padding: 16px 22px;
   background: rgba(255, 255, 255, .72); border: 1px solid rgba(255, 255, 255, .85);
@@ -172,6 +183,7 @@ footer:empty { display: none; }
   .ico { width: 84px; height: 84px; border-radius: 21px; font-size: 42px; }
   .seg button { padding: 7px 14px; }
   footer { flex-direction: column; }
+  footer > .widget + .widget { margin: 12px 0 0; }
   .duo { display: block; }
   .duo > .meter + .meter { margin: 12px 0 0; }
 }

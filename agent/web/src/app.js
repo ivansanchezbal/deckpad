@@ -127,7 +127,7 @@
   function renderGrid() {
     const grid = $("#grid");
     const pg = DECK.deck.pages[page] || {};
-    if (pg.type === "spotify") return renderSpotifyGrid(grid);
+    if (pg.type === "spotify") return renderSpotifyGrid(grid, true);
     const cols = DECK.deck.columns || 5;
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     grid.style.setProperty("--cols", cols);
@@ -203,7 +203,8 @@
   // ------------------------------------------------------------ Spotify (pestaña Música)
   let SPOT = null;          // último estado recibido
   const spHost = () => {
-    const w = ((DECK.deck.pages[page] || {}).widgets || []).filter((x) => x.type === "spotify")[0];
+    const pg = DECK.deck.pages[page] || {};
+    const w = (pg.widgets || DECK.deck.widgets || []).filter((x) => x.type === "spotify")[0];
     return w && w.host && w.host !== DECK.name ? w.host : null;
   };
   async function spCmd(action, value) {
@@ -212,27 +213,42 @@
       setTimeout(refreshSpotify, 400);
     } catch (e) { toast(e.message, true); }
   }
-  function renderSpotifyGrid(grid) {
-    grid.innerHTML = "";
+  // Altavoces en orden fijo: se recuerdan y se ordenan por nombre; los que Spotify no ve en ese
+  // momento se quedan en su sitio, atenuados (las Alexa aparecen y desaparecen de la lista).
+  let spGridSig = "";
+  function knownSpeakers(devs) {
+    let known = {};
+    try { known = JSON.parse(localStorage.getItem("deckpad_speakers") || "{}"); } catch (e) { known = {}; }
+    devs.forEach((d) => { known[d.name] = d.id; });
+    try { localStorage.setItem("deckpad_speakers", JSON.stringify(known)); } catch (e) { /* sin almacenamiento */ }
+    return Object.keys(known).sort((x, y) => x.localeCompare(y, "es")).map((name) => {
+      const live = devs.filter((d) => d.name === name)[0];
+      return { name, id: live ? live.id : known[name], active: !!(live && live.active), present: !!live };
+    });
+  }
+  function renderSpotifyGrid(grid, force) {
     const cols = DECK.deck.columns || 5;
+    let msg = null;
+    if (!SPOT) msg = "Cargando Spotify…";
+    else if (!SPOT.configured) msg = "Spotify no está conectado. En el PC abre <b>http://127.0.0.1:8765/spotify</b> y sigue los pasos.";
+    const list = msg ? [] : knownSpeakers(SPOT.devices || []);
+    if (!msg && !list.length) msg = "No veo ningún altavoz. Pon música en Spotify o di «Alexa, pon Spotify» y aparecerán aquí.";
+    const sig = msg || list.map((d) => d.name + (d.active ? "*" : "") + (d.present ? "" : "~")).join("|");
+    if (!force && sig === spGridSig && grid.childNodes.length) return;   // nada ha cambiado: no repintar
+    spGridSig = sig;
+    grid.innerHTML = "";
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    if (!SPOT) { grid.appendChild(el("div", "sp-msg", "Cargando Spotify…")); return; }
-    if (!SPOT.configured) {
-      grid.appendChild(el("div", "sp-msg", "Spotify no está conectado. En el PC abre <b>http://127.0.0.1:8765/spotify</b> y sigue los pasos."));
-      return;
-    }
-    const devs = SPOT.devices || [];
-    if (!devs.length) {
-      grid.appendChild(el("div", "sp-msg", "No veo ningún altavoz. Pon música en Spotify o di «Alexa, pon Spotify» y aparecerán aquí."));
-      return;
-    }
-    for (const d of devs) {
-      const k = el("button", "key" + (d.active ? " sp-on" : ""));
+    if (msg) { grid.appendChild(el("div", "sp-msg", msg)); return; }
+    for (const d of list) {
+      const k = el("button", "key" + (d.active ? " sp-on" : "") + (d.present ? "" : " sp-away"));
       k.style.width = `${100 / cols}%`;
-      const ico = el("span", "ico real", glyph("speaker", d.active ? "#1ed760" : "#1c1c1e"));
-      k.appendChild(ico);
+      k.appendChild(el("span", "ico real", glyph("speaker", d.active ? "#1ed760" : "#1c1c1e")));
       k.appendChild(el("span", "lbl", esc(d.name)));
-      k.onclick = () => { if (navigator.vibrate) navigator.vibrate(15); spCmd("transfer", d.id); };
+      k.onclick = () => {
+        if (navigator.vibrate) navigator.vibrate(15);
+        if (!d.present) return toast(`${d.name} no está disponible ahora: di «Alexa, pon Spotify» en esa habitación`, true);
+        spCmd("transfer", d.id);
+      };
       grid.appendChild(k);
     }
   }
@@ -254,7 +270,25 @@
     const vol = d.device && d.device.volume != null ? d.device.volume : null;
     const prog = d.duration_ms ? d.progress_ms + (d.playing ? Date.now() - d.at * 1000 : 0) : 0;
     const pct = d.duration_ms ? Math.min(100, (prog / d.duration_ms) * 100) : 0;
-    card.className = "widget wide sp" + (card.dataset.big ? " big" : "");
+    const mini = card.dataset.size === "mini";
+    card.className = "widget sp " + (card.dataset.size || "") + (mini ? "" : " wide");
+    if (mini) {
+      card.innerHTML = `
+        <div class="sp-art">${d.art ? `<img src="${esc(d.art)}" alt="">` : glyph("speaker", "#fff", 50)}</div>
+        <div class="sp-info">
+          <div class="sp-title">${esc(d.title || "Nada sonando")}</div>
+          <div class="sp-artist">${esc(d.device ? d.device.name + (d.artist ? " · " + d.artist : "") : (d.artist || ""))}</div>
+        </div>
+        <div class="sp-ctrl">
+          <button class="c sm" data-a="prev">${glyph("prev", null, 50)}</button>
+          <button class="c big" data-a="toggle">${glyph(d.playing ? "pause" : "play", "#fff", 46)}</button>
+          <button class="c sm" data-a="next">${glyph("next", null, 50)}</button>
+        </div>`;
+      Array.prototype.forEach.call(card.querySelectorAll("[data-a]"), (btn) => {
+        btn.onclick = () => { if (navigator.vibrate) navigator.vibrate(15); spCmd(btn.getAttribute("data-a")); };
+      });
+      return;
+    }
     card.innerHTML = `
       <div class="sp-art">${d.art ? `<img src="${esc(d.art)}" alt="">` : glyph("speaker", "#fff", 50)}</div>
       <div class="sp-info">
@@ -410,7 +444,7 @@
       wide: true,
       async render(w, box) {
         box.id = "sp-card";
-        if (w.size === "big") box.dataset.big = "1";
+        box.dataset.size = w.size || "";
         await refreshSpotify();
       },
     },
@@ -442,7 +476,7 @@
     for (const w of pg.widgets || DECK.deck.widgets || []) {
       const def = WIDGETS[w.type];
       if (!def) continue;
-      const card = el("div", "widget" + (def.wide ? " wide" : ""));
+      const card = el("div", "widget" + (def.wide && w.size !== "mini" ? " wide" : ""));
       box.appendChild(card);
       const tick = async () => {
         if (w.host && HOSTS[w.host] && !HOSTS[w.host].online) {

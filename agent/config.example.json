@@ -19,6 +19,11 @@
       {
         "type": "claude_plan",
         "host": "pc"
+      },
+      {
+        "type": "spotify",
+        "host": "pc",
+        "size": "mini"
       }
     ],
     "pages": [
