@@ -15,20 +15,17 @@ Comunicar en español. Ivan es ingeniero de redes.
 - `tablet/setup_tablet.bat` — instala la APK por ADB y concede los permisos.
 - `config.json` (en `agent/`) NO se sube: contiene el token, el PIN y los botones de Ivan.
 
-## Estado (2026-12-01)
-- Repo público: https://github.com/ivansanchezbal/deckpad (rama `main`).
-- La APK compila en GitHub Actions; la release `v1` está publicada y copiada en `tablet\deckpad.apk`
-  del PC. Todavía no se ha probado en la tableta.
-- El agente está probado en Linux; en Windows falta ejecutar el instalador nuevo.
+## Estado (2026-12-02)
+- Funcionando en el PC (agente nuevo con reinicio y actualización automáticos) y en la tableta (APK v2).
+- Diseño claro estilo iOS (opción B): pestañas Apps / Multimedia / Juegos, iconos originales de los
+  .exe y panel de Plan Claude abajo. Claude Code instalado con sesión iniciada (`agent/claude_login.bat`).
+- La tableta es antigua: su WebView guarda caché agresivamente (la v2 la vacía al abrir) y su fuente no
+  tiene símbolos como ⚙ o ⛶; usar SVG para los iconos de la interfaz.
 
-## Pendiente — hazlo en este orden
-1. Instalar en el PC: ejecutar `agent\install_windows.bat` (abre el firewall; pide permisos de
-   administrador) y comprobar que `http://localhost:8765/api/ping` responde. Si la carpeta no tiene
-   `.git`, el instalador la enlaza con el repo (necesita Git).
-2. Tableta: con la depuración USB activada, ejecutar `tablet\setup_tablet.bat`.
-3. Probar el ciclo completo: apagar y encender el PC (o parar y arrancar el agente) y comprobar que la
-   tableta se bloquea a los ~15 s y se despierta y abre DeckPad a los ~5 s.
-4. Si algo falla en la app: corregir, hacer push a main (se publica `v<n>` y la tableta se actualiza).
+## Ideas pendientes (propuestas a Ivan)
+- Silenciar el micro de Teams y Discord, volumen por app, tecla "modo trabajo" que abra varias apps.
+- Widget de ping/latencia a equipos de red, el tiempo en Madrid, Spotify.
+- Perfiles automáticos según la app activa; Home Assistant y Wake-on-LAN con la Raspberry Pi.
 
 ## Detalles útiles
 - **Interfaz web:** se edita `agent/web/src/app.js` y se compila a ES5 con `node agent/web/build.js`
