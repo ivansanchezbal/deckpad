@@ -292,8 +292,12 @@ def yt_ext(body: dict, request: Request):
     """La llama la extensión de Chrome (sin token, solo desde el propio PC)."""
     _local_only(request)
     now = time.time()
-    entry = YT_TABS.setdefault(str(body.get("tab", "0")), {"cmds": []})
+    tab_id = str(body.get("tab", "0"))
     state = body.get("state") or {}
+    if tab_id not in YT_TABS or YT_TABS[tab_id].get("state", {}).get("videoId") != state.get("videoId"):
+        print(f"  Extensión YouTube: pestaña {tab_id} -> {state.get('videoId') or 'sin vídeo'} "
+              f"{(state.get('title') or '')[:60]}")
+    entry = YT_TABS.setdefault(tab_id, {"cmds": []})
     entry["state"], entry["at"] = state, now
     if state.get("videoId") and not state.get("paused"):
         entry["played_at"] = now
@@ -316,8 +320,10 @@ def yt_action(action: dict) -> dict:
     if kind == "yt_to_tablet":
         tabs = _yt_tabs()
         if not tabs:
-            raise HTTPException(404, "No veo ningún vídeo de YouTube en Chrome. "
-                                     "¿Está instalada la extensión DeckPad · YouTube?")
+            print(f"  Pasar a la tableta: sin vídeo (pestañas conocidas: {len(YT_TABS)})")
+            hint = ("recarga la pestaña de YouTube (F5)" if YT_TABS else
+                    "la extensión no ha contactado con DeckPad: recarga la pestaña de YouTube (F5)")
+            raise HTTPException(404, f"No veo ningún vídeo de YouTube en Chrome: {hint}.")
         tab = tabs[0]
         st = tab["state"]
         t = float(st.get("time") or 0) + (0 if st.get("paused") else time.time() - tab["at"])
