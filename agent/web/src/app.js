@@ -291,6 +291,10 @@
     } catch (e) { /* sin importancia */ }
   }
   if (window.DeckPadAndroid) $("#btn-full").hidden = true;
+  // En Android pero fuera de la app (Chrome normal: sin «; wv)» en el user-agent) -> avisar
+  if (/Android/.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent) && !bridge()) {
+    $("#inchrome").hidden = false;
+  }
 
   // ------------------------------------------------------------ arranque
   async function boot() {

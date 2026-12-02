@@ -1364,6 +1364,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     } catch (e) {}
   }
   if (window.DeckPadAndroid) $("#btn-full").hidden = true;
+  if (/Android/.test(navigator.userAgent) && !/; wv\)/.test(navigator.userAgent) && !bridge()) {
+    $("#inchrome").hidden = false;
+  }
   function boot() {
     return _boot.apply(this, arguments);
   }
