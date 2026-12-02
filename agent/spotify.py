@@ -95,6 +95,16 @@ class Spotify:
         return self._token
 
     # ------------------------------------------------------------ API
+    @staticmethod
+    def _json(raw: bytes):
+        """Las órdenes de reproducción a veces devuelven texto en vez de JSON: no es un error."""
+        if not raw:
+            return None
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return None
+
     def _call(self, method: str, path: str, body: dict | None = None, query: dict | None = None):
         url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
         data = json.dumps(body).encode() if body is not None else (b"" if method in ("PUT", "POST") else None)
@@ -103,14 +113,14 @@ class Spotify:
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 raw = r.read()
-                return json.loads(raw) if raw else None
+                return self._json(raw)
         except urllib.error.HTTPError as e:
             if e.code == 401:  # token caducado antes de tiempo: renovar y reintentar una vez
                 self._token = None
                 req.headers["Authorization"] = f"Bearer {self._access_token()}"
                 with urllib.request.urlopen(req, timeout=10) as r:
                     raw = r.read()
-                    return json.loads(raw) if raw else None
+                    return self._json(raw)
             try:
                 msg = json.loads(e.read()).get("error", {}).get("message", "")
             except Exception:  # noqa: BLE001
