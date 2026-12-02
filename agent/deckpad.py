@@ -656,6 +656,40 @@ def wait_port_free(host: str, port: int, seconds: int = 20) -> None:
                 time.sleep(0.5)
 
 
+def system_report() -> dict:
+    """Arranque (UEFI/Legacy) y tarjeta de red de la LAN: datos para Wake-on-LAN. Se escribe en el log."""
+    info = {"firmware": None, "iface": None, "mac": None, "speed_mbps": None, "wol": None}
+    if platform.system() == "Windows":
+        try:
+            import ctypes
+            ft = ctypes.c_int(0)
+            if ctypes.windll.kernel32.GetFirmwareType(ctypes.byref(ft)):
+                info["firmware"] = {1: "Legacy (BIOS antigua/CSM)", 2: "UEFI"}.get(ft.value, f"desconocido ({ft.value})")
+        except Exception:  # noqa: BLE001
+            pass
+    ip = lan_ip()
+    try:
+        for name, addrs in psutil.net_if_addrs().items():
+            if any(a.family == 2 and a.address == ip for a in addrs):
+                info["iface"] = name
+                info["mac"] = next((a.address.replace("-", ":").upper() for a in addrs
+                                    if a.family == getattr(psutil, "AF_LINK", -1)), None)
+                st = psutil.net_if_stats().get(name)
+                info["speed_mbps"] = st.speed if st else None
+    except Exception:  # noqa: BLE001
+        pass
+    if platform.system() == "Windows" and info["iface"]:
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                f"Get-NetAdapterPowerManagement -Name '{info['iface']}' | "
+                                "Select-Object WakeOnMagicPacket,DeviceSleepOnDisconnect | ConvertTo-Json"],
+                               capture_output=True, text=True, timeout=20, **NOWIN)
+            info["wol"] = (r.stdout or r.stderr).strip()[:200] or None
+        except Exception:  # noqa: BLE001
+            pass
+    return info
+
+
 def discovery_responder() -> None:
     """Responde a la tableta cuando busca agentes DeckPad en la red (broadcast UDP)."""
     import socket
@@ -694,6 +728,8 @@ if __name__ == "__main__":
     print(f"  PIN:                 {CFG.get('pin')}")
     print(f"  (página con PIN y QR: http://localhost:{port}/pair)\n")
     import threading
+    threading.Thread(target=lambda: print(f"  Sistema: {json.dumps(system_report(), ensure_ascii=False)}"),
+                     daemon=True).start()
     threading.Thread(target=discovery_responder, daemon=True).start()
     threading.Thread(target=maintenance, daemon=True).start()
     if CFG.get("open_pair_page", True) and platform.system() == "Windows":
