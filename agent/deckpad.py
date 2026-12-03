@@ -284,9 +284,13 @@ def _find_button(button_id: str) -> dict:
 def press(button_id: str):
     b = _find_button(button_id)
     host = b.get("host")
-    if is_local(host):
-        return exec_local(b["action"])
-    return remote(host, "POST", "/api/exec", b["action"])
+    try:
+        r = exec_local(b["action"]) if is_local(host) else remote(host, "POST", "/api/exec", b["action"])
+        print(f"  Botón {button_id}: ok")
+        return r
+    except HTTPException as e:
+        print(f"  Botón {button_id}: error {e.status_code} {e.detail}")
+        raise
 
 
 # ------------------------------------------------------------------ YouTube PC <-> tableta
