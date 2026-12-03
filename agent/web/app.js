@@ -999,7 +999,10 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     tablet: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01M9 7l3 3 3-3M12 10V4"/>',
     speaker: '<rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/>',
     terminal: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3M12 15h6"/>',
-    spark: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>'
+    spark: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>',
+    notes: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 14l1.5 1.5L12 13M14 8h3M14 14h3"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
   };
   function glyph(name, color, size) {
     return "<svg viewBox=\"0 0 24 24\" width=\"".concat(size || 52, "%\" height=\"").concat(size || 52, "%\" fill=\"none\" stroke=\"").concat(color || "#1c1c1e", "\" ") + "stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">".concat(GLYPHS[name] || "", "</svg>");
@@ -1072,80 +1075,183 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         while (1) switch (_context0.p = _context0.n) {
           case 0:
             if (navigator.vibrate) navigator.vibrate(15);
-            _t4 = b.confirm;
-            if (!_t4) {
-              _context0.n = 2;
+            if (!(b.action && b.action.type === "notes")) {
+              _context0.n = 1;
               break;
             }
-            _context0.n = 1;
-            return confirmBox("\xBFEjecutar \xAB".concat(b.label || b.id, "\xBB?"));
+            return _context0.a(2, openNotes());
           case 1:
-            _t4 = !_context0.v;
-          case 2:
+            _t4 = b.confirm;
             if (!_t4) {
               _context0.n = 3;
               break;
             }
-            return _context0.a(2);
+            _context0.n = 2;
+            return confirmBox("\xBFEjecutar \xAB".concat(b.label || b.id, "\xBB?"));
+          case 2:
+            _t4 = !_context0.v;
           case 3:
+            if (!_t4) {
+              _context0.n = 4;
+              break;
+            }
+            return _context0.a(2);
+          case 4:
             k.classList.remove("ok", "fail");
-            _context0.p = 4;
-            _context0.n = 5;
+            _context0.p = 5;
+            _context0.n = 6;
             return api("/api/press/".concat(encodeURIComponent(b.id)), {
               method: "POST"
             });
-          case 5:
+          case 6:
             r = _context0.v;
             void k.offsetWidth;
             k.classList.add(r.ok === false ? "fail" : "ok");
             if (r.yt) openPlayer(r.yt, hostOf(b));
             if (typeof r.muted === "boolean") setMicKey(k, b, r.muted);
             if (r.output) toast(r.output.slice(0, 200), r.ok === false);
-            _context0.n = 7;
+            _context0.n = 8;
             break;
-          case 6:
-            _context0.p = 6;
+          case 7:
+            _context0.p = 7;
             _t5 = _context0.v;
             void k.offsetWidth;
             k.classList.add("fail");
             toast(_t5.message, true);
-          case 7:
+          case 8:
             return _context0.a(2);
         }
-      }, _callee0, null, [[4, 6]]);
+      }, _callee0, null, [[5, 7]]);
     }));
     return _press.apply(this, arguments);
   }
+  var NOTES = [];
+  function paintNotes() {
+    var list = $("#notes-list");
+    list.innerHTML = "";
+    var sorted = NOTES.filter(function (n) {
+      return !n.done;
+    }).concat(NOTES.filter(function (n) {
+      return n.done;
+    }));
+    if (!sorted.length) {
+      list.appendChild(el("div", "notes-empty", "No hay notas. Escribe arriba la primera."));
+      return;
+    }
+    var _iterator2 = _createForOfIteratorHelper(sorted),
+      _step2;
+    try {
+      var _loop2 = function _loop2() {
+        var n = _step2.value;
+        var row = el("div", "note" + (n.done ? " done" : ""));
+        var chk = el("button", "chk", n.done ? glyph("check", "#fff", 70) : "");
+        chk.onclick = function () {
+          return notesCall("/api/notes/".concat(n.id), {
+            done: !n.done
+          });
+        };
+        var del = el("button", "del", glyph("trash", "#ff3b30", 60));
+        del.onclick = function () {
+          return notesCall("/api/notes/".concat(n.id), {
+            delete: true
+          });
+        };
+        row.appendChild(chk);
+        row.appendChild(el("span", "txt", esc(n.text)));
+        row.appendChild(del);
+        list.appendChild(row);
+      };
+      for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
+        _loop2();
+      }
+    } catch (err) {
+      _iterator2.e(err);
+    } finally {
+      _iterator2.f();
+    }
+  }
+  function notesCall(_x4, _x5) {
+    return _notesCall.apply(this, arguments);
+  }
+  function _notesCall() {
+    _notesCall = _asyncToGenerator(_regenerator().m(function _callee1(path, body) {
+      var r, _t6;
+      return _regenerator().w(function (_context1) {
+        while (1) switch (_context1.p = _context1.n) {
+          case 0:
+            _context1.p = 0;
+            _context1.n = 1;
+            return api(path, body === undefined ? {} : {
+              method: "POST",
+              body: JSON.stringify(body)
+            });
+          case 1:
+            r = _context1.v;
+            NOTES = r.notes || [];
+            paintNotes();
+            _context1.n = 3;
+            break;
+          case 2:
+            _context1.p = 2;
+            _t6 = _context1.v;
+            toast(_t6.message, true);
+          case 3:
+            return _context1.a(2);
+        }
+      }, _callee1, null, [[0, 2]]);
+    }));
+    return _notesCall.apply(this, arguments);
+  }
+  function openNotes() {
+    $("#notes").hidden = false;
+    notesCall("/api/notes");
+  }
+  $("#notes-close").onclick = function () {
+    $("#notes").hidden = true;
+  };
+  $("#notes-clear").onclick = function () {
+    return notesCall("/api/notes-clear-done", {});
+  };
+  $("#notes-form").onsubmit = function (e) {
+    e.preventDefault();
+    var inp = $("#notes-input");
+    var text = inp.value.trim();
+    if (!text) return;
+    inp.value = "";
+    notesCall("/api/notes", {
+      text: text
+    });
+  };
   function setMicKey(k, b, muted) {
     k.classList.toggle("active", muted);
     var ico = k.querySelector(".ico");
     ico.innerHTML = glyph(muted ? "micoff" : "mic", muted ? "#fff" : b.color || "#1c1c1e");
     k.querySelector(".lbl").textContent = muted ? "Micro silenciado" : b.label || "Silenciar micro";
   }
-  function micKey(_x4, _x5) {
+  function micKey(_x6, _x7) {
     return _micKey.apply(this, arguments);
   }
   function _micKey() {
-    _micKey = _asyncToGenerator(_regenerator().m(function _callee1(b, k) {
-      var d, _t6;
-      return _regenerator().w(function (_context1) {
-        while (1) switch (_context1.p = _context1.n) {
+    _micKey = _asyncToGenerator(_regenerator().m(function _callee10(b, k) {
+      var d, _t7;
+      return _regenerator().w(function (_context10) {
+        while (1) switch (_context10.p = _context10.n) {
           case 0:
-            _context1.p = 0;
-            _context1.n = 1;
+            _context10.p = 0;
+            _context10.n = 1;
             return api(dataUrl("mic", hostOf(b) === DECK.name ? null : hostOf(b)));
           case 1:
-            d = _context1.v;
+            d = _context10.v;
             if (d.ok) setMicKey(k, b, d.muted);
-            _context1.n = 3;
+            _context10.n = 3;
             break;
           case 2:
-            _context1.p = 2;
-            _t6 = _context1.v;
+            _context10.p = 2;
+            _t7 = _context10.v;
           case 3:
-            return _context1.a(2);
+            return _context10.a(2);
         }
-      }, _callee1, null, [[0, 2]]);
+      }, _callee10, null, [[0, 2]]);
     }));
     return _micKey.apply(this, arguments);
   }
@@ -1157,17 +1263,17 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     })[0];
     return w && w.host && w.host !== DECK.name ? w.host : null;
   };
-  function spCmd(_x6, _x7) {
+  function spCmd(_x8, _x9) {
     return _spCmd.apply(this, arguments);
   }
   function _spCmd() {
-    _spCmd = _asyncToGenerator(_regenerator().m(function _callee10(action, value) {
-      var _t7;
-      return _regenerator().w(function (_context10) {
-        while (1) switch (_context10.p = _context10.n) {
+    _spCmd = _asyncToGenerator(_regenerator().m(function _callee11(action, value) {
+      var _t8;
+      return _regenerator().w(function (_context11) {
+        while (1) switch (_context11.p = _context11.n) {
           case 0:
-            _context10.p = 0;
-            _context10.n = 1;
+            _context11.p = 0;
+            _context11.n = 1;
             return api("/api/spotify", {
               method: "POST",
               body: JSON.stringify({
@@ -1178,16 +1284,16 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             });
           case 1:
             setTimeout(refreshSpotify, 400);
-            _context10.n = 3;
+            _context11.n = 3;
             break;
           case 2:
-            _context10.p = 2;
-            _t7 = _context10.v;
-            toast(_t7.message, true);
+            _context11.p = 2;
+            _t8 = _context11.v;
+            toast(_t8.message, true);
           case 3:
-            return _context10.a(2);
+            return _context11.a(2);
         }
-      }, _callee10, null, [[0, 2]]);
+      }, _callee11, null, [[0, 2]]);
     }));
     return _spCmd.apply(this, arguments);
   }
@@ -1236,11 +1342,11 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
       grid.appendChild(el("div", "sp-msg", msg));
       return;
     }
-    var _iterator2 = _createForOfIteratorHelper(list),
-      _step2;
+    var _iterator3 = _createForOfIteratorHelper(list),
+      _step3;
     try {
-      var _loop2 = function _loop2() {
-        var d = _step2.value;
+      var _loop3 = function _loop3() {
+        var d = _step3.value;
         var k = el("button", "key" + (d.active ? " sp-on" : "") + (d.present ? "" : " sp-away"));
         k.style.width = "".concat(100 / cols, "%");
         k.appendChild(el("span", "ico real", glyph("speaker", d.active ? "#1ed760" : "#1c1c1e")));
@@ -1252,48 +1358,48 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         };
         grid.appendChild(k);
       };
-      for (_iterator2.s(); !(_step2 = _iterator2.n()).done;) {
-        _loop2();
+      for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
+        _loop3();
       }
     } catch (err) {
-      _iterator2.e(err);
+      _iterator3.e(err);
     } finally {
-      _iterator2.f();
+      _iterator3.f();
     }
   }
   function refreshSpotify() {
     return _refreshSpotify.apply(this, arguments);
   }
   function _refreshSpotify() {
-    _refreshSpotify = _asyncToGenerator(_regenerator().m(function _callee11() {
-      var pg, card, _t8;
-      return _regenerator().w(function (_context11) {
-        while (1) switch (_context11.p = _context11.n) {
+    _refreshSpotify = _asyncToGenerator(_regenerator().m(function _callee12() {
+      var pg, card, _t9;
+      return _regenerator().w(function (_context12) {
+        while (1) switch (_context12.p = _context12.n) {
           case 0:
             pg = DECK.deck.pages[page] || {};
-            _context11.p = 1;
-            _context11.n = 2;
+            _context12.p = 1;
+            _context12.n = 2;
             return api(dataUrl("spotify", spHost()));
           case 2:
-            SPOT = _context11.v;
-            _context11.n = 4;
+            SPOT = _context12.v;
+            _context12.n = 4;
             break;
           case 3:
-            _context11.p = 3;
-            _t8 = _context11.v;
+            _context12.p = 3;
+            _t9 = _context12.v;
             SPOT = {
               ok: false,
               configured: true,
-              error: _t8.message
+              error: _t9.message
             };
           case 4:
             if (pg.type === "spotify") renderSpotifyGrid($("#grid"));
             card = $("#sp-card");
             if (card) paintSpotify(card);
           case 5:
-            return _context11.a(2);
+            return _context12.a(2);
         }
-      }, _callee11, null, [[1, 3]]);
+      }, _callee12, null, [[1, 3]]);
     }));
     return _refreshSpotify.apply(this, arguments);
   }
@@ -1361,14 +1467,14 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     });
     return ytApi;
   }
-  function openPlayer(_x8, _x9) {
+  function openPlayer(_x0, _x1) {
     return _openPlayer.apply(this, arguments);
   }
   function _openPlayer() {
-    _openPlayer = _asyncToGenerator(_regenerator().m(function _callee12(yt, host) {
-      var _t9;
-      return _regenerator().w(function (_context12) {
-        while (1) switch (_context12.p = _context12.n) {
+    _openPlayer = _asyncToGenerator(_regenerator().m(function _callee13(yt, host) {
+      var _t0;
+      return _regenerator().w(function (_context13) {
+        while (1) switch (_context13.p = _context13.n) {
           case 0:
             ytCurrent = {
               videoId: yt.videoId,
@@ -1380,8 +1486,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             $("#player").hidden = false;
             $("#player-box").innerHTML = '<div id="yt-wrap"><div id="yt-frame"></div></div>';
             fitYtWrap();
-            _context12.p = 1;
-            _context12.n = 2;
+            _context13.p = 1;
+            _context13.n = 2;
             return loadYtApi();
           case 2:
             ytPlayer = new window.YT.Player("yt-frame", {
@@ -1405,18 +1511,18 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
                 }
               }
             });
-            _context12.n = 4;
+            _context13.n = 4;
             break;
           case 3:
-            _context12.p = 3;
-            _t9 = _context12.v;
+            _context13.p = 3;
+            _t0 = _context13.v;
             ytPlayer = null;
             $("#player-box").innerHTML = "<div id=\"yt-wrap\"><iframe allow=\"autoplay; fullscreen\" allowfullscreen\n        referrerpolicy=\"strict-origin-when-cross-origin\"\n        src=\"https://www.youtube.com/embed/".concat(encodeURIComponent(yt.videoId), "?start=").concat(yt.start, "&autoplay=1&playsinline=1&rel=0&vq=hd720\"></iframe></div>");
             fitYtWrap();
           case 4:
-            return _context12.a(2);
+            return _context13.a(2);
         }
-      }, _callee12, null, [[1, 3]]);
+      }, _callee13, null, [[1, 3]]);
     }));
     return _openPlayer.apply(this, arguments);
   }
@@ -1492,31 +1598,31 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _refreshHosts.apply(this, arguments);
   }
   function _refreshHosts() {
-    _refreshHosts = _asyncToGenerator(_regenerator().m(function _callee13() {
-      var box, _i, _Object$keys, name, st, h, _t0;
-      return _regenerator().w(function (_context13) {
-        while (1) switch (_context13.p = _context13.n) {
+    _refreshHosts = _asyncToGenerator(_regenerator().m(function _callee14() {
+      var box, _i, _Object$keys, name, st, h, _t1;
+      return _regenerator().w(function (_context14) {
+        while (1) switch (_context14.p = _context14.n) {
           case 0:
-            _context13.p = 0;
-            _context13.n = 1;
+            _context14.p = 0;
+            _context14.n = 1;
             return api("/api/hosts");
           case 1:
-            HOSTS = _context13.v;
-            _context13.n = 3;
+            HOSTS = _context14.v;
+            _context14.n = 3;
             break;
           case 2:
-            _context13.p = 2;
-            _t0 = _context13.v;
-            return _context13.a(2);
+            _context14.p = 2;
+            _t1 = _context14.v;
+            return _context14.a(2);
           case 3:
             box = $("#hosts");
             box.innerHTML = "";
             if (!(Object.keys(HOSTS).length < 2)) {
-              _context13.n = 4;
+              _context14.n = 4;
               break;
             }
             applyHostState();
-            return _context13.a(2);
+            return _context14.a(2);
           case 4:
             for (_i = 0, _Object$keys = Object.keys(HOSTS); _i < _Object$keys.length; _i++) {
               name = _Object$keys[_i];
@@ -1527,9 +1633,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             }
             applyHostState();
           case 5:
-            return _context13.a(2);
+            return _context14.a(2);
         }
-      }, _callee13, null, [[0, 2]]);
+      }, _callee14, null, [[0, 2]]);
     }));
     return _refreshHosts.apply(this, arguments);
   }
@@ -1690,11 +1796,11 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     var box = $("#widgets");
     box.innerHTML = "";
     var pg = DECK.deck.pages[page] || {};
-    var _iterator3 = _createForOfIteratorHelper(pg.widgets || DECK.deck.widgets || []),
-      _step3;
+    var _iterator4 = _createForOfIteratorHelper(pg.widgets || DECK.deck.widgets || []),
+      _step4;
     try {
-      var _loop3 = function _loop3() {
-        var w = _step3.value;
+      var _loop4 = function _loop4() {
+        var w = _step4.value;
         var def = WIDGETS[w.type];
         if (!def) return 1;
         var card = el("div", "widget" + (def.wide && w.size !== "mini" ? " wide" : ""));
@@ -1735,13 +1841,13 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
         tick();
         timers.push(setInterval(tick, w.every || def.every));
       };
-      for (_iterator3.s(); !(_step3 = _iterator3.n()).done;) {
-        if (_loop3()) continue;
+      for (_iterator4.s(); !(_step4 = _iterator4.n()).done;) {
+        if (_loop4()) continue;
       }
     } catch (err) {
-      _iterator3.e(err);
+      _iterator4.e(err);
     } finally {
-      _iterator3.f();
+      _iterator4.f();
     }
   }
   $("#btn-full").onclick = function () {
@@ -1793,32 +1899,32 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     return _boot.apply(this, arguments);
   }
   function _boot() {
-    _boot = _asyncToGenerator(_regenerator().m(function _callee14() {
-      var _t1;
-      return _regenerator().w(function (_context14) {
-        while (1) switch (_context14.p = _context14.n) {
+    _boot = _asyncToGenerator(_regenerator().m(function _callee15() {
+      var _t10;
+      return _regenerator().w(function (_context15) {
+        while (1) switch (_context15.p = _context15.n) {
           case 0:
             if (TOKEN) {
-              _context14.n = 1;
+              _context15.n = 1;
               break;
             }
-            return _context14.a(2, showLogin());
+            return _context15.a(2, showLogin());
           case 1:
-            _context14.p = 1;
-            _context14.n = 2;
+            _context15.p = 1;
+            _context15.n = 2;
             return api("/api/deck");
           case 2:
-            DECK = _context14.v;
-            _context14.n = 4;
+            DECK = _context15.v;
+            _context15.n = 4;
             break;
           case 3:
-            _context14.p = 3;
-            _t1 = _context14.v;
-            toast(_t1.message, true);
-            return _context14.a(2);
+            _context15.p = 3;
+            _t10 = _context15.v;
+            toast(_t10.message, true);
+            return _context15.a(2);
           case 4:
             document.title = DECK.deck.title || "DeckPad";
-            _context14.n = 5;
+            _context15.n = 5;
             return refreshHosts();
           case 5:
             renderTabs();
@@ -1827,9 +1933,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             window.__deckpadBooted = true;
             reportClient();
           case 6:
-            return _context14.a(2);
+            return _context15.a(2);
         }
-      }, _callee14, null, [[1, 3]]);
+      }, _callee15, null, [[1, 3]]);
     }));
     return _boot.apply(this, arguments);
   }

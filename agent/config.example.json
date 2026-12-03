@@ -112,6 +112,17 @@
               "%SystemRoot%\\SystemResources\\Taskmgr.exe.mun",
               "%SystemRoot%\\System32\\Taskmgr.exe"
             ]
+          },
+          {
+            "id": "notes",
+            "label": "Notas",
+            "icon": "svg:notes",
+            "color": "#ff9f0a",
+            "host": "pc",
+            "real_icon": false,
+            "action": {
+              "type": "notes"
+            }
           }
         ]
       },

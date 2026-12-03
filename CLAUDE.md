@@ -52,6 +52,9 @@ Comunicar en español. Ivan es ingeniero de redes.
 - **Silenciar micro (`mic_mute`):** silencia el micrófono por defecto de Windows con pycaw (afecta a
   todas las apps, incluida la voz de Claude). Iconos sin programa: `"icon": "svg:<nombre>"` (ver GLYPHS
   en `app.js`); cada página puede tener sus propios `widgets`.
+- **Notas (botón `notes` en Apps):** lista de tareas con casillas; se guarda en `agent/notes.json` del PC
+  (no se sube a git). API: `GET/POST /api/notes`, `POST /api/notes/<id>` ({done}|{text}|{delete}),
+  `POST /api/notes-clear-done`. Pendiente: pasarlas al iPhone (Ivan lo decidirá más adelante).
 - **Firewall:** el instalador borra las reglas de BLOQUEO de entrada para python/pythonw (Windows
   las crea si se cancela su aviso) y crea reglas TCP 8765 y UDP 8766 para redes privadas.
 - Agente sin ventana: acceso directo en la carpeta Inicio → `.venv\Scripts\pythonw.exe deckpad.py`.

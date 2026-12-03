@@ -10,3 +10,5 @@ agent/deckpad.log
 agent/web/node_modules/
 agent/icons_cache/
 agent/.requirements.sha1
+agent/notes.json
+agent/notes.tmp

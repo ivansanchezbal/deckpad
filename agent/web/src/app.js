@@ -118,6 +118,9 @@
     speaker: '<rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/>',
     terminal: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3M12 15h6"/>',
     spark: '<path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/>',
+    notes: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7M8 14l1.5 1.5L12 13M14 8h3M14 14h3"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   };
   function glyph(name, color, size) {
     return `<svg viewBox="0 0 24 24" width="${size || 52}%" height="${size || 52}%" fill="none" stroke="${color || "#1c1c1e"}" ` +
@@ -170,6 +173,7 @@
 
   async function press(b, k) {
     if (navigator.vibrate) navigator.vibrate(15);
+    if (b.action && b.action.type === "notes") return openNotes();
     if (b.confirm && !(await confirmBox(`¿Ejecutar «${b.label || b.id}»?`))) return;
     k.classList.remove("ok", "fail");
     try {
@@ -185,6 +189,47 @@
       toast(e.message, true);
     }
   }
+
+  // ------------------------------------------------------------ notas (lista de tareas, guardada en el PC)
+  let NOTES = [];
+  function paintNotes() {
+    const list = $("#notes-list");
+    list.innerHTML = "";
+    const sorted = NOTES.filter((n) => !n.done).concat(NOTES.filter((n) => n.done));   // hechas al final
+    if (!sorted.length) { list.appendChild(el("div", "notes-empty", "No hay notas. Escribe arriba la primera.")); return; }
+    for (const n of sorted) {
+      const row = el("div", "note" + (n.done ? " done" : ""));
+      const chk = el("button", "chk", n.done ? glyph("check", "#fff", 70) : "");
+      chk.onclick = () => notesCall(`/api/notes/${n.id}`, { done: !n.done });
+      const del = el("button", "del", glyph("trash", "#ff3b30", 60));
+      del.onclick = () => notesCall(`/api/notes/${n.id}`, { delete: true });
+      row.appendChild(chk);
+      row.appendChild(el("span", "txt", esc(n.text)));
+      row.appendChild(del);
+      list.appendChild(row);
+    }
+  }
+  async function notesCall(path, body) {
+    try {
+      const r = await api(path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+      NOTES = r.notes || [];
+      paintNotes();
+    } catch (e) { toast(e.message, true); }
+  }
+  function openNotes() {
+    $("#notes").hidden = false;
+    notesCall("/api/notes");
+  }
+  $("#notes-close").onclick = () => { $("#notes").hidden = true; };
+  $("#notes-clear").onclick = () => notesCall("/api/notes-clear-done", {});
+  $("#notes-form").onsubmit = (e) => {
+    e.preventDefault();
+    const inp = $("#notes-input");
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = "";
+    notesCall("/api/notes", { text });
+  };
 
   // ------------------------------------------------------------ micrófono del PC
   function setMicKey(k, b, muted) {

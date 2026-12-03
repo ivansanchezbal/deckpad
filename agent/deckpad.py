@@ -441,6 +441,62 @@ ol{{text-align:left;display:inline-block;color:#c9d1d9;line-height:1.7}}</style>
 <div class="qr" style="margin-top:14px">{svg}</div><p><code>{url}</code></p></details><p style="color:#8b949e">La tableta y este equipo tienen que estar en la misma red.</p></div></body></html>"""
 
 
+# ------------------------------------------------------------------ Notas (lista de tareas)
+NOTES_PATH = BASE / "notes.json"
+
+
+def _notes_load() -> list[dict]:
+    try:
+        return json.loads(NOTES_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def _notes_save(notes: list[dict]) -> list[dict]:
+    tmp = NOTES_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(notes, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(NOTES_PATH)  # escritura atómica: nunca queda a medias
+    return notes
+
+
+@app.get("/api/notes", dependencies=[Depends(auth)])
+def notes_list():
+    return {"notes": _notes_load()}
+
+
+@app.post("/api/notes", dependencies=[Depends(auth)])
+def notes_add(body: dict):
+    text = str(body.get("text", "")).strip()[:500]
+    if not text:
+        raise HTTPException(400, "La nota está vacía")
+    notes = _notes_load()
+    notes.insert(0, {"id": secrets.token_hex(4), "text": text, "done": False, "created": int(time.time())})
+    return {"notes": _notes_save(notes)}
+
+
+@app.post("/api/notes/{note_id}", dependencies=[Depends(auth)])
+def notes_update(note_id: str, body: dict):
+    """body: {"done": bool} o {"text": "..."} o {"delete": true}."""
+    notes = _notes_load()
+    for n in notes:
+        if n["id"] == note_id:
+            if body.get("delete"):
+                notes.remove(n)
+            else:
+                if "done" in body:
+                    n["done"] = bool(body["done"])
+                    n["done_at"] = int(time.time()) if n["done"] else None
+                if body.get("text"):
+                    n["text"] = str(body["text"]).strip()[:500]
+            return {"notes": _notes_save(notes)}
+    raise HTTPException(404, "Nota no encontrada")
+
+
+@app.post("/api/notes-clear-done", dependencies=[Depends(auth)])
+def notes_clear_done():
+    return {"notes": _notes_save([n for n in _notes_load() if not n.get("done")])}
+
+
 # ------------------------------------------------------------------ Spotify
 @app.post("/api/spotify", dependencies=[Depends(auth)])
 def spotify_cmd(body: dict):

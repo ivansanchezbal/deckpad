@@ -29,6 +29,21 @@
 
   <footer id="widgets"></footer>
 
+  <div id="notes" hidden>
+    <div class="notes-sheet">
+      <div class="notes-head">
+        <h2>Notas</h2>
+        <button id="notes-clear" class="nbtn">Borrar hechas</button>
+        <button id="notes-close" class="nbtn primary">Cerrar</button>
+      </div>
+      <form id="notes-form" class="notes-add">
+        <input id="notes-input" type="text" autocomplete="off" placeholder="Escribe o dicta una nota…" maxlength="500">
+        <button type="submit" class="nbtn primary">Añadir</button>
+      </form>
+      <div id="notes-list"></div>
+    </div>
+  </div>
+
   <div id="player" hidden>
     <div class="player-bar">
       <span id="player-title"></span>
