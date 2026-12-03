@@ -40,29 +40,38 @@ def _period(raw: dict | None):
     return {"pct": round(float(raw["utilization"]), 1), "resets_at": raw.get("resets_at")}
 
 
-_last_cli = {"t": 0.0}
+_refresh = {"t": 0.0, "running": False}
 
 
-def _refresh_with_cli() -> bool:
-    """Pide a la CLI oficial de Claude Code su estado de sesión para que renueve su propio token.
-    DeckPad no toca las credenciales: solo las vuelve a leer después. Como mucho cada 10 min."""
+def _refresh_with_cli() -> None:
+    """Renueva la sesión de Claude Code usando su propia CLI: una consulta mínima en Haiku, sin guardar
+    la conversación. La CLI renueva su token y lo guarda; DeckPad solo vuelve a leerlo después.
+    Corre en segundo plano y como mucho una vez por hora."""
     import os
     import shutil
     import subprocess
-    if time.time() - _last_cli["t"] < 600:
-        return False
-    _last_cli["t"] = time.time()
+    import threading
+    if _refresh["running"] or time.time() - _refresh["t"] < 3600:
+        return
     exe = shutil.which("claude") or os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
     if not os.path.exists(exe):
-        return False
-    kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
-    try:
-        r = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=90, **kw)
-        print(f"  Claude Code: 'claude auth status' -> código {r.returncode}")
-        return r.returncode == 0
-    except Exception as e:  # noqa: BLE001
-        print(f"  Claude Code: no se pudo ejecutar la CLI: {e}")
-        return False
+        return
+    _refresh.update(t=time.time(), running=True)
+
+    def run():
+        kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
+        try:
+            r = subprocess.run([exe, "-p", "--model", "haiku", "--max-turns", "1", "--no-session-persistence",
+                                "Responde solo: ok"], capture_output=True, text=True, timeout=180,
+                               stdin=subprocess.DEVNULL, **kw)
+            print(f"  Claude Code: sesión renovada con la CLI (código {r.returncode})")
+        except Exception as e:  # noqa: BLE001
+            print(f"  Claude Code: no se pudo renovar la sesión: {e}")
+        finally:
+            _refresh["running"] = False
+            _cache["t"] = 0  # que la próxima consulta lea el token nuevo
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def plan_usage(force: bool = False) -> dict:
@@ -72,12 +81,11 @@ def plan_usage(force: bool = False) -> dict:
     try:
         cred = _read_credentials()
         exp = cred.get("expiresAt")
-        if exp and exp / 1000 < now and _refresh_with_cli():
-            cred = _read_credentials()          # la CLI puede haber renovado el token
-            exp = cred.get("expiresAt")
         token = cred.get("accessToken")
         if exp and exp / 1000 < now:
-            raise PermissionError("Token caducado: abre Claude Code un momento para renovarlo")
+            _refresh_with_cli()
+            raise PermissionError("Renovando la sesión de Claude Code…" if _refresh["running"] else
+                                  "Token caducado: abre Claude Code un momento para renovarlo")
         req = urllib.request.Request(USAGE_URL, headers={
             "Authorization": f"Bearer {token}",
             "anthropic-beta": "oauth-2025-04-20",
