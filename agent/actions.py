@@ -88,32 +88,62 @@ def _wol(mac: str, broadcast: str = "255.255.255.255", port: int = 9) -> None:
 
 
 # ---------------------------------------------------------------- micrófono (Windows)
-def _mic_volume():
-    """Interfaz IAudioEndpointVolume del micrófono por defecto (pycaw)."""
-    if not IS_WINDOWS:
-        raise ActionError("Silenciar el micro solo está disponible en Windows")
+# COM no tolera que sus objetos se creen en un hilo y se liberen en otro: todo lo del micrófono
+# se hace siempre en el mismo hilo, inicializado una sola vez.
+_MIC_POOL = None
+
+
+def _mic_pool():
+    global _MIC_POOL
+    if _MIC_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def init():
+            import comtypes
+            comtypes.CoInitialize()
+        _MIC_POOL = ThreadPoolExecutor(max_workers=1, initializer=init, thread_name_prefix="mic")
+    return _MIC_POOL
+
+
+def _mic_job(toggle: bool) -> bool:
     import comtypes
     from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
-    comtypes.CoInitialize()  # cada hilo del servidor necesita COM inicializado
     mic = AudioUtilities.GetMicrophone()
     if mic is None:
         raise ActionError("No encuentro ningún micrófono")
     if hasattr(mic, "EndpointVolume"):  # pycaw moderno
-        return mic.EndpointVolume
-    from ctypes import POINTER, cast
-    iface = mic.Activate(IAudioEndpointVolume._iid_, comtypes.CLSCTX_ALL, None)
-    return cast(iface, POINTER(IAudioEndpointVolume))
+        vol = mic.EndpointVolume
+    else:
+        from ctypes import POINTER, cast
+        vol = cast(mic.Activate(IAudioEndpointVolume._iid_, comtypes.CLSCTX_ALL, None),
+                   POINTER(IAudioEndpointVolume))
+    muted = bool(vol.GetMute())
+    if toggle:
+        muted = not muted
+        vol.SetMute(muted, None)
+    del vol, mic  # se liberan aquí, en este mismo hilo
+    return muted
+
+
+def _mic(toggle: bool) -> bool:
+    if not IS_WINDOWS:
+        raise ActionError("Silenciar el micro solo está disponible en Windows")
+    return _mic_pool().submit(_mic_job, toggle).result(timeout=10)
 
 
 def mic_muted() -> bool:
-    return bool(_mic_volume().GetMute())
+    return _mic(False)
 
 
 def mic_toggle() -> bool:
-    vol = _mic_volume()
-    new = not bool(vol.GetMute())
-    vol.SetMute(new, None)
-    return new
+    return _mic(True)
+
+
+def _shell_open(target: str) -> None:
+    """Abre un programa, archivo o URL (steam://, https://…) con el «start» de Windows,
+    en un proceso aparte: así no se usa COM dentro del agente."""
+    subprocess.Popen(["cmd", "/c", "start", "", target], creationflags=0x08000000,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 # ---------------------------------------------------------------- dispatcher
@@ -125,7 +155,9 @@ def run_action(action: dict, settings: dict | None = None) -> dict:
         path = os.path.expandvars(action["path"])
         args = action.get("args", [])
         if IS_WINDOWS and not args:
-            os.startfile(path)  # vale para .exe, .lnk, shell:AppsFolder\..., carpetas
+            if os.path.isabs(path) and not os.path.exists(path):
+                raise ActionError(f"No encuentro {path}")
+            _shell_open(path)  # vale para .exe, .lnk, shell:AppsFolder\..., carpetas
         else:
             flags = 0x00000008 if IS_WINDOWS else 0  # DETACHED_PROCESS
             subprocess.Popen([path, *args], creationflags=flags,
@@ -134,7 +166,7 @@ def run_action(action: dict, settings: dict | None = None) -> dict:
 
     if kind == "url":
         if IS_WINDOWS:
-            os.startfile(action["url"])
+            _shell_open(action["url"])
         else:
             import webbrowser
             webbrowser.open(action["url"])

@@ -52,9 +52,12 @@ if sys.stdout is None or sys.stderr is None:  # pythonw (autoarranque sin ventan
         def __getattr__(self, name):  # encoding, fileno… del archivo real
             return getattr(self.f, name)
 
-    _log = _Stamped(open(BASE / "deckpad.log", "a", encoding="utf-8", buffering=1))
+    _raw_log = open(BASE / "deckpad.log", "a", encoding="utf-8", buffering=1)
+    _log = _Stamped(_raw_log)
     sys.stdout = sys.stdout or _log
     sys.stderr = sys.stderr or _log
+    import faulthandler  # si Python se cierra de golpe, deja en el log dónde falló
+    faulthandler.enable(file=_raw_log, all_threads=True)
 
 import actions  # noqa: E402
 import claude_usage  # noqa: E402
@@ -772,8 +775,27 @@ def discovery_responder() -> None:
             time.sleep(1)
 
 
+def ensure_running(port: int) -> None:
+    """Modo vigilante (tarea programada de Windows cada 5 min): si el agente no responde, lo arranca."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=8) as r:
+            if r.status == 200:
+                return
+    except Exception:  # noqa: BLE001
+        pass
+    print("  Vigilante: el agente no respondía; arrancándolo")
+    args = [sys.executable, str(BASE / "deckpad.py")]
+    if platform.system() == "Windows":
+        subprocess.Popen(args, cwd=BASE, close_fds=True, creationflags=0x00000008 | 0x00000200)
+    else:
+        subprocess.Popen(args, cwd=BASE, close_fds=True, start_new_session=True)
+
+
 if __name__ == "__main__":
     port = int(CFG.get("port", 8765))
+    if "--ensure" in sys.argv:
+        ensure_running(port)
+        sys.exit(0)
     if "--qr" not in sys.argv:
         if git_update():
             ensure_requirements()

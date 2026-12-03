@@ -86,6 +86,12 @@ $s.Description = "DeckPad agent"
 $s.Save()
 Write-Host "Arranque automático configurado: $lnk"
 
+# 3b. Vigilante: tarea programada que cada 5 min rearranca el agente si no responde
+$pyw = Join-Path $PSScriptRoot ".venv\Scripts\pythonw.exe"
+$dp = Join-Path $PSScriptRoot "deckpad.py"
+schtasks /Create /F /SC MINUTE /MO 5 /TN "DeckPad vigilante" /TR "`"$pyw`" `"$dp`" --ensure" | Out-Null
+Write-Host "Vigilante programado (cada 5 minutos)."
+
 # 4. Arrancar ya (cerrando una instancia anterior si la hay)
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
     Where-Object { $_.CommandLine -like "*deckpad.py*" } |
