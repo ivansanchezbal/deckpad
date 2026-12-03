@@ -333,22 +333,47 @@
     ytCurrent = { videoId: yt.videoId, start: yt.start, host, openedAt: Date.now() };
     $("#player-title").textContent = yt.title || "YouTube";
     $("#player").hidden = false;
-    $("#player-box").innerHTML = '<div id="yt-frame"></div>';
+    // YouTube elige la calidad según el tamaño del reproductor: se crea a 1280x720 píxeles reales
+    // y se amplía con CSS para llenar la pantalla. Así no pasa de 720p y la tableta no se atasca.
+    $("#player-box").innerHTML = '<div id="yt-wrap"><div id="yt-frame"></div></div>';
+    fitYtWrap();
     try {
       await loadYtApi();
       ytPlayer = new window.YT.Player("yt-frame", {
+        width: "100%", height: "100%",
         videoId: yt.videoId,
-        playerVars: { start: yt.start, autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
-        events: { onReady: (e) => { try { e.target.playVideo(); } catch (err) { /* sin autoplay */ } } },
+        playerVars: { start: yt.start, autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, vq: "hd720" },
+        events: {
+          onReady: (e) => {
+            try { e.target.setPlaybackQuality("hd720"); e.target.playVideo(); } catch (err) { /* sin autoplay */ }
+          },
+        },
       });
     } catch (e) {
       // sin la API de YouTube: reproductor simple (el segundo de vuelta se estima)
       ytPlayer = null;
-      $("#player-box").innerHTML = `<iframe allow="autoplay; fullscreen" allowfullscreen
+      $("#player-box").innerHTML = `<div id="yt-wrap"><iframe allow="autoplay; fullscreen" allowfullscreen
         referrerpolicy="strict-origin-when-cross-origin"
-        src="https://www.youtube.com/embed/${encodeURIComponent(yt.videoId)}?start=${yt.start}&autoplay=1&playsinline=1&rel=0"></iframe>`;
+        src="https://www.youtube.com/embed/${encodeURIComponent(yt.videoId)}?start=${yt.start}&autoplay=1&playsinline=1&rel=0&vq=hd720"></iframe></div>`;
+      fitYtWrap();
     }
   }
+
+  function fitYtWrap() {
+    const wrap = $("#yt-wrap"), box = $("#player-box");
+    if (!wrap || !box) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = 1280 / dpr, h = 720 / dpr;                     // 720p en píxeles físicos
+    const sc = Math.min(box.clientWidth / w, box.clientHeight / h);
+    wrap.style.width = w + "px";
+    wrap.style.height = h + "px";
+    wrap.style.left = (box.clientWidth - w * sc) / 2 + "px";
+    wrap.style.top = (box.clientHeight - h * sc) / 2 + "px";
+    const t = `scale(${sc})`;
+    wrap.style.webkitTransform = t;
+    wrap.style.transform = t;
+  }
+  window.addEventListener("resize", fitYtWrap);
 
   function currentYtTime() {
     try { if (ytPlayer && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime(); } catch (e) { /* estimar */ }

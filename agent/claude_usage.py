@@ -40,14 +40,42 @@ def _period(raw: dict | None):
     return {"pct": round(float(raw["utilization"]), 1), "resets_at": raw.get("resets_at")}
 
 
+_last_cli = {"t": 0.0}
+
+
+def _refresh_with_cli() -> bool:
+    """Pide a la CLI oficial de Claude Code su estado de sesión para que renueve su propio token.
+    DeckPad no toca las credenciales: solo las vuelve a leer después. Como mucho cada 10 min."""
+    import os
+    import shutil
+    import subprocess
+    if time.time() - _last_cli["t"] < 600:
+        return False
+    _last_cli["t"] = time.time()
+    exe = shutil.which("claude") or os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe")
+    if not os.path.exists(exe):
+        return False
+    kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    try:
+        r = subprocess.run([exe, "auth", "status"], capture_output=True, text=True, timeout=90, **kw)
+        print(f"  Claude Code: 'claude auth status' -> código {r.returncode}")
+        return r.returncode == 0
+    except Exception as e:  # noqa: BLE001
+        print(f"  Claude Code: no se pudo ejecutar la CLI: {e}")
+        return False
+
+
 def plan_usage(force: bool = False) -> dict:
     now = time.time()
     if not force and _cache["data"] and now - _cache["t"] < CACHE_TTL:
         return _cache["data"]
     try:
         cred = _read_credentials()
-        token = cred.get("accessToken")
         exp = cred.get("expiresAt")
+        if exp and exp / 1000 < now and _refresh_with_cli():
+            cred = _read_credentials()          # la CLI puede haber renovado el token
+            exp = cred.get("expiresAt")
+        token = cred.get("accessToken")
         if exp and exp / 1000 < now:
             raise PermissionError("Token caducado: abre Claude Code un momento para renovarlo")
         req = urllib.request.Request(USAGE_URL, headers={

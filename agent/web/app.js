@@ -1378,23 +1378,28 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             };
             $("#player-title").textContent = yt.title || "YouTube";
             $("#player").hidden = false;
-            $("#player-box").innerHTML = '<div id="yt-frame"></div>';
+            $("#player-box").innerHTML = '<div id="yt-wrap"><div id="yt-frame"></div></div>';
+            fitYtWrap();
             _context12.p = 1;
             _context12.n = 2;
             return loadYtApi();
           case 2:
             ytPlayer = new window.YT.Player("yt-frame", {
+              width: "100%",
+              height: "100%",
               videoId: yt.videoId,
               playerVars: {
                 start: yt.start,
                 autoplay: 1,
                 playsinline: 1,
                 rel: 0,
-                modestbranding: 1
+                modestbranding: 1,
+                vq: "hd720"
               },
               events: {
                 onReady: function onReady(e) {
                   try {
+                    e.target.setPlaybackQuality("hd720");
                     e.target.playVideo();
                   } catch (err) {}
                 }
@@ -1406,7 +1411,8 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
             _context12.p = 3;
             _t9 = _context12.v;
             ytPlayer = null;
-            $("#player-box").innerHTML = "<iframe allow=\"autoplay; fullscreen\" allowfullscreen\n        referrerpolicy=\"strict-origin-when-cross-origin\"\n        src=\"https://www.youtube.com/embed/".concat(encodeURIComponent(yt.videoId), "?start=").concat(yt.start, "&autoplay=1&playsinline=1&rel=0\"></iframe>");
+            $("#player-box").innerHTML = "<div id=\"yt-wrap\"><iframe allow=\"autoplay; fullscreen\" allowfullscreen\n        referrerpolicy=\"strict-origin-when-cross-origin\"\n        src=\"https://www.youtube.com/embed/".concat(encodeURIComponent(yt.videoId), "?start=").concat(yt.start, "&autoplay=1&playsinline=1&rel=0&vq=hd720\"></iframe></div>");
+            fitYtWrap();
           case 4:
             return _context12.a(2);
         }
@@ -1414,6 +1420,23 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
     }));
     return _openPlayer.apply(this, arguments);
   }
+  function fitYtWrap() {
+    var wrap = $("#yt-wrap"),
+      box = $("#player-box");
+    if (!wrap || !box) return;
+    var dpr = window.devicePixelRatio || 1;
+    var w = 1280 / dpr,
+      h = 720 / dpr;
+    var sc = Math.min(box.clientWidth / w, box.clientHeight / h);
+    wrap.style.width = w + "px";
+    wrap.style.height = h + "px";
+    wrap.style.left = (box.clientWidth - w * sc) / 2 + "px";
+    wrap.style.top = (box.clientHeight - h * sc) / 2 + "px";
+    var t = "scale(".concat(sc, ")");
+    wrap.style.webkitTransform = t;
+    wrap.style.transform = t;
+  }
+  window.addEventListener("resize", fitYtWrap);
   function currentYtTime() {
     try {
       if (ytPlayer && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime();
